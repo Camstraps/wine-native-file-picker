@@ -1,0 +1,20 @@
+# built
+/build/
+/dist/
+__pycache__/
+*.pyc
+
+# kept locally: development tests
+/tests/
+
+# private: raw test output, notes and saved copies
+/results/
+*.log
+*.bak
+*.orig
+*.swp
+*~
+.env*
+.vscode/
+.idea/
+.claude/

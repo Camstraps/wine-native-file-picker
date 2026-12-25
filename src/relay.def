@@ -1,0 +1,33 @@
+; SPDX-FileCopyrightText: 2026 Camstraps
+; SPDX-License-Identifier: LGPL-2.1-or-later
+LIBRARY comdlg32.dll
+EXPORTS
+    ChooseColorA = relay_ChooseColorA @1
+    ChooseColorW = relay_ChooseColorW @2
+    ChooseFontA = relay_ChooseFontA @3
+    ChooseFontW = relay_ChooseFontW @4
+    CommDlgExtendedError = relay_CommDlgExtendedError @5
+    DllGetClassObject = relay_DllGetClassObject @6
+    DllRegisterServer = relay_DllRegisterServer @7
+    DllUnregisterServer = relay_DllUnregisterServer @8
+    FindTextA = relay_FindTextA @9
+    FindTextW = relay_FindTextW @10
+    GetFileTitleA = relay_GetFileTitleA @11
+    GetFileTitleW = relay_GetFileTitleW @12
+    GetOpenFileNameA = relay_GetOpenFileNameA @13
+    GetOpenFileNameW = relay_GetOpenFileNameW @14
+    GetSaveFileNameA = relay_GetSaveFileNameA @15
+    GetSaveFileNameW = relay_GetSaveFileNameW @16
+    LoadAlterBitmap = relay_LoadAlterBitmap @17
+    PageSetupDlgA = relay_PageSetupDlgA @18
+    PageSetupDlgW = relay_PageSetupDlgW @19
+    PrintDlgA = relay_PrintDlgA @20
+    PrintDlgExA = relay_PrintDlgExA @21
+    PrintDlgExW = relay_PrintDlgExW @22
+    PrintDlgW = relay_PrintDlgW @23
+    ReplaceTextA = relay_ReplaceTextA @24
+    ReplaceTextW = relay_ReplaceTextW @25
+    WantArrows = relay_WantArrows @26
+    dwLBSubclass = relay_dwLBSubclass @27
+    dwOKSubclass = relay_dwOKSubclass @28
+    WineNativePickerStatus @200

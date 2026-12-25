@@ -1,0 +1,4 @@
+SPDX-FileCopyrightText: 2011 David Hedberg
+SPDX-License-Identifier: LGPL-2.1-or-later
+
+COM registration data of Wine's comdlg32, generated from dlls/comdlg32/comdlg32_classes.idl. Unchanged content.

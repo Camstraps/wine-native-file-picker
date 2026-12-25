@@ -1,0 +1,263 @@
+#!/usr/bin/python3 -I
+# SPDX-FileCopyrightText: 2026 Camstraps
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""wine-native-picker COMMAND [ARGS...]   (Steam: wine-native-picker %command%)
+
+Runs COMMAND with a comdlg32 relay laid over Wine's own, in a private mount
+namespace that vanishes with it. The relay lives in memory: nothing is written
+to disk. If anything looks unfamiliar, COMMAND runs exactly as if wine-native-picker
+were not there. WINE_NATIVE_PICKER_DEBUG=1 tells why.
+"""
+import fcntl, os, re, shutil, struct, subprocess, sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+RELAY = os.path.join(HERE, "build/relay")
+PRIVATE = os.path.join(HERE, "private")  # placeholders, covered by the real contents in the namespace
+ARCHES = {"x86_64-windows": (0x8664, "system32"), "i386-windows": (0x14C, "syswow64")}
+MARKER = b"Wine builtin DLL"
+TAG = "WINE-NATIVE-PICKER-ORIG:".encode("utf-16le")
+HELPER_TAG = b"WINE-NATIVE-PICKER-HELPER:"
+HELPER = os.path.join(HERE, "bin/portal-file-chooser")
+ROOM = 1024  # characters, tag and end included, in src/relay.c
+
+
+class Unsupported(Exception):
+    pass
+
+
+def log(msg):
+    if os.environ.get("WINE_NATIVE_PICKER_DEBUG") == "1":
+        print("wine-native-picker:", msg, file=sys.stderr)
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+class PE:
+    def __init__(self, path):
+        self.data = d = read(path)
+        pe, = struct.unpack_from("<I", d, 0x3C)
+        if d[pe:pe + 4] != b"PE\0\0":
+            raise Unsupported(f"{path}: not a PE file")
+        self.machine, count = struct.unpack_from("<HH", d, pe + 4)
+        opt_size, = struct.unpack_from("<H", d, pe + 20)
+        magic, = struct.unpack_from("<H", d, pe + 24)
+        self.sections = [struct.unpack_from("<IIII", d, pe + 24 + opt_size + 40 * i + 8) for i in range(count)]
+        exp = self.offset(struct.unpack_from("<I", d, pe + 24 + (112 if magic == 0x20B else 96))[0])
+        name, base, _, n, _, names, ords = struct.unpack_from("<7I", d, exp + 12)
+        self.name_offset = self.offset(name)
+        self.name = self.string(self.name_offset)
+        names, ords = self.offset(names), self.offset(ords)
+        self.exports = {(struct.unpack_from("<H", d, ords + 2 * i)[0] + base,
+                         self.string(self.offset(struct.unpack_from("<I", d, names + 4 * i)[0]))) for i in range(n)}
+
+    def offset(self, rva):
+        for vsize, va, rsize, raw in self.sections:
+            if va <= rva < va + max(vsize, rsize):
+                return raw + rva - va
+        raise Unsupported("bad address in PE file")
+
+    def string(self, off):
+        return self.data[off:self.data.index(b"\0", off)]
+
+
+# --- which Wine, which prefix ------------------------------------------------
+
+def find_wine(cmd):
+    """(lib/wine directory, share directory, prefix, Proton directory or None) for cmd."""
+    env, home, name = os.environ, os.path.expanduser("~"), os.path.basename(cmd[0])
+    tools = [os.path.dirname(a) for a in cmd if os.path.basename(a) == "proton" and os.path.isfile(a)]
+    if name == "umu-run":
+        # Same lookup as umu. Names like "GE-Proton" may trigger a download: umu decides, we stay out.
+        proton = env.get("PROTONPATH", "")
+        tool = os.path.join(env.get("XDG_DATA_HOME") or home + "/.local/share", "Steam/compatibilitytools.d", proton)
+        if not proton or not os.path.isfile(os.path.join(tool, "proton")):
+            raise Unsupported("umu-run without the name or path of an installed Proton in PROTONPATH")
+        tools = [tool]
+        prefix = env.get("WINEPREFIX") or os.path.join(home, "Games/umu", env.get("GAMEID") or "umu-default")
+    elif tools:
+        if not env.get("STEAM_COMPAT_DATA_PATH"):
+            raise Unsupported("STEAM_COMPAT_DATA_PATH is not set")
+        prefix = os.path.join(env["STEAM_COMPAT_DATA_PATH"], "pfx")
+    elif name in ("wine", "wine64") and shutil.which(cmd[0]):
+        if len(cmd) > 1 and re.split(r"[/\\]", cmd[1].lower())[-1] in ("wineboot", "wineboot.exe"):
+            raise Unsupported("wineboot maintains prefixes")
+        root = os.path.dirname(os.path.dirname(os.path.realpath(shutil.which(cmd[0]))))
+        for lib in ("lib/wine", "lib64/wine", "lib/x86_64-linux-gnu/wine"):
+            if os.path.isdir(os.path.join(root, lib, "x86_64-windows")):
+                return (os.path.realpath(os.path.join(root, lib)), root + "/share",
+                        env.get("WINEPREFIX") or home + "/.wine", None)
+        raise Unsupported(f"{cmd[0]}: Wine's files not found")
+    if len(tools) != 1:
+        raise Unsupported("no single Wine or Proton in the command")
+    for sub in ("files", "dist"):
+        lib = os.path.join(tools[0], sub, "lib/wine")
+        if os.path.isdir(lib):
+            return os.path.realpath(lib), os.path.join(tools[0], sub, "share"), prefix, tools[0]
+    raise Unsupported(f"{tools[0]}: no Wine inside")
+
+
+def check_settled(root, share, prefix, proton, wine):
+    """Wine and Proton copy their DLLs into a prefix when they create or update it. The
+    relay must never be what they copy, so it is used only when no such update is due.
+    Returns (data, overlay) bwrap options for Protons that keep copies instead of links."""
+    if not os.path.isfile(os.path.join(prefix, "system.reg")):
+        raise Unsupported("the prefix is not created yet")
+    stamp = read(os.path.join(prefix, ".update-timestamp")).strip()
+    if stamp != b"disable" and stamp != b"%d" % os.stat(os.path.join(share, "wine/wine.inf")).st_mtime:
+        raise Unsupported("the prefix is about to be updated")
+    if proton:
+        current = re.search(rb'^CURRENT_PREFIX_VERSION\s*=\s*"([^"]+)"', read(os.path.join(proton, "proton")), re.M)
+        # next to "pfx" with Steam; umu makes "pfx" a link to the prefix itself
+        version = os.path.join(prefix if os.path.islink(os.path.join(prefix, "pfx")) else os.path.dirname(prefix), "version")
+        if not current or read(version).split(b"\n")[0].strip() != current[1]:
+            raise Unsupported("the prefix belongs to another Proton version")
+        if "PROTON_DLL_COPY" in os.environ:
+            raise Unsupported("PROTON_DLL_COPY is set")
+    data, over = ["--tmpfs", os.path.join(PRIVATE, "layer")], []
+    for arch, (_, sysdir) in ARCHES.items():
+        there = os.path.join(prefix, "drive_c/windows", sysdir, "comdlg32.dll")
+        if os.path.islink(there):
+            # links are recreated as links: no trace possible
+            if not proton or os.path.realpath(there) != os.path.join(root, arch, "comdlg32.dll"):
+                raise Unsupported(f"{there} leads elsewhere")
+        elif not os.path.isfile(there) or read(there) != wine[arch].data:
+            raise Unsupported(f"{there} is not this Wine's DLL")
+        elif proton:
+            # Proton may refresh its copies at any launch: have it read Wine's DLL, not the relay
+            template = os.path.join(share, "default_pfx/drive_c/windows", sysdir)
+            layer = os.path.join(PRIVATE, "layer", sysdir)
+            # a plain file, not a mount: overlays ignore mounts below their sources
+            data += ["--file", memfd(wine[arch].data), os.path.join(layer, "comdlg32.dll")]
+            over += ["--overlay-src", os.path.realpath(template), "--overlay-src", layer,
+                     "--ro-overlay", os.path.realpath(template)]
+    return data if over else [], over
+
+
+def check_unused(prefix):
+    """Files are opened by the prefix's wineserver: one already running would not see the
+    relay, and might serve other programs. Wine's own lock tells whether there is one."""
+    st = os.stat(prefix)
+    lock = f"/tmp/.wine-{os.getuid()}/server-{st.st_dev:x}-{st.st_ino:x}/lock"
+    try:
+        # /tmp is shared: something else under this name must not make us wait
+        fd = os.open(lock, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return
+    try:
+        fmt = "hhqqi4x"  # struct flock
+        kind = struct.unpack(fmt, fcntl.fcntl(fd, fcntl.F_GETLK, struct.pack(fmt, fcntl.F_WRLCK, 0, 0, 0, 0)))[0]
+    finally:
+        os.close(fd)
+    if kind != fcntl.F_UNLCK:
+        raise Unsupported("the prefix is already in use")
+
+
+# --- overlay -------------------------------------------------------------------
+
+memfds = []
+
+
+def memfd(data):
+    fd = os.memfd_create("wine-native-picker")
+    memfds.append(fd)
+    with open(fd, "wb", closefd=False) as f:
+        f.write(data)
+    return str(fd)
+
+
+def check_wine(root):
+    wine = {}
+    for arch, (machine, _) in ARCHES.items():
+        path = os.path.join(root, arch, "comdlg32.dll")
+        if not os.path.isfile(path):
+            raise Unsupported(f"{path} is missing")
+        if os.path.exists(os.path.join(root, arch.replace("windows", "unix"), "comdlg32.so")):
+            raise Unsupported(f"{root}: comdlg32 has a Unix part")
+        pe, relay = PE(path), PE(os.path.join(RELAY, arch, "comdlg32.dll"))
+        if pe.data[0x40:0x40 + len(MARKER)] != MARKER or pe.name != b"comdlg32.dll" or pe.machine != machine:
+            raise Unsupported(f"{path}: not a Wine builtin")
+        if pe.exports != {e for e in relay.exports if e[0] < 200}:
+            raise Unsupported(f"{path}: unknown exports")
+        pe.relay = relay.data
+        wine[arch] = pe
+    return wine
+
+
+def write_after(data, tag, value, room):
+    if data.count(tag) != 1 or len(tag) + len(value) + 2 > room:
+        raise Unsupported("paths do not fit into the relay")
+    at = data.index(tag) + len(tag)
+    data[at:at + len(value)] = value
+
+
+def mounts(root, wine):
+    options = []
+    for arch, pe in wine.items():
+        # Wine's DLL under another name, as a plain DLL: otherwise Wine would resolve it
+        # back to comdlg32.dll, i.e. to the relay.
+        copy = os.path.join(PRIVATE, arch, "comdlgwo.dll")
+        data = bytearray(pe.data)
+        data[0x40:0x40 + len(MARKER)] = bytes(len(MARKER))
+        data[pe.name_offset:pe.name_offset + 12] = b"comdlgwo.dll"
+        options += ["--ro-bind-data", memfd(data), copy]
+        if "\\" in copy:
+            raise Unsupported(f"{copy}: Wine cannot name it")
+        data = bytearray(pe.relay)
+        write_after(data, TAG, ("\\\\?\\unix" + copy.replace("/", "\\")).encode("utf-16le"), 2 * ROOM)
+        write_after(data, HELPER_TAG, os.fsencode(HELPER), ROOM)
+        options += ["--ro-bind-data", memfd(data), os.path.join(root, arch, "comdlg32.dll")]
+    return options
+
+
+def overlay(cmd):
+    if os.environ.get("WINE_NATIVE_PICKER_DISABLE") == "1":
+        raise Unsupported("disabled by WINE_NATIVE_PICKER_DISABLE")
+    root, share, prefix, proton = find_wine(cmd)
+    if not os.access(HELPER, os.X_OK):
+        raise Unsupported(f"{HELPER} is missing")
+    wine = check_wine(root)
+    data, over = check_settled(root, share, prefix, proton, wine)
+
+    def rewind():
+        for fd in memfds:
+            os.lseek(fd, 0, os.SEEK_SET)
+            os.set_inheritable(fd, True)
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        raise Unsupported("bubblewrap is not installed")
+    full = [bwrap, "--dev-bind", "/", "/", *data, *mounts(root, wine), "--setenv", "WINE_NATIVE_PICKER_ACTIVE", "1", "--"]
+    if over:  # a second step, because overlay sources must exist before the namespace does
+        full += [bwrap, "--dev-bind", "/", "/", *over, "--"]
+    rewind()
+    trial = subprocess.run([*full, "true"], capture_output=True, text=True,
+                           timeout=10, pass_fds=memfds)
+    if trial.returncode:
+        raise Unsupported(f"bwrap: {trial.stderr.strip()}")
+    rewind()
+    check_unused(prefix)
+    return full
+
+
+def main():
+    cmd = sys.argv[1:]
+    if not cmd:
+        sys.exit(__doc__)
+    try:
+        full = overlay(cmd) + cmd
+        log("relay active")
+    except Exception as e:  # any surprise means: run the command untouched
+        log(f"relay not used: {e}")
+        full = cmd
+        for fd in memfds:
+            os.close(fd)
+    try:
+        os.execvp(full[0], full)
+    except OSError as e:
+        sys.exit(f"wine-native-picker: {full[0]}: {e.strerror}")
+
+
+if __name__ == "__main__":
+    main()

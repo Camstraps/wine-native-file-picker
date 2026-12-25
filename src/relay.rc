@@ -1,0 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 Camstraps
+ * SPDX-License-Identifier: LGPL-2.1-or-later */
+/* Wine registers COM classes by reading this resource from the DLL file when it
+ * creates or updates a prefix. Without it, a new prefix would lack IFileDialog.
+ * classes.rgs comes from Wine, see classes.rgs.license. */
+1 WINE_REGISTRY "classes.rgs"

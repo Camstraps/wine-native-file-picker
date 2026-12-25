@@ -1,0 +1,1 @@
+Placeholder: bin/wine-native-picker covers this file in its private namespace. It must exist, or programs sharing a wineserver with it would not find the path.
