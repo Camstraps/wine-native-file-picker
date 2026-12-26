@@ -45,6 +45,18 @@ On 26 December 2026, with Wine 11.23 (Staging) on an invisible Sway screen, a vi
 - COSMIC: the picker ignored the compositor's request to close its window, and the application kept waiting. Cancel and Escape work. Not checked on Hyprland.
 - GTK: cancelling was tested with the button only, not with Escape.
 
+### Automated, finding wnfp by its name
+
+On 26 December 2026, for `install.sh --fix-path` and `--undo-path`, in throwaway home folders without access to the real ones. Three levels, from the strongest to the weakest:
+
+| Level | What was real | What was not | Covers |
+|---|---|---|---|
+| Real desktop on an invisible screen | Sway 1.12 and `startplasma-wayland` 6.8.3 with KWin, started by SDDM's session script. A program they start does not find `wnfp`, makes the correction, finds `wnfp` in the next session, undoes it, and no longer finds it in the third | SDDM itself, the login screen, systemd, the graphics card. Plasma's panel is replaced by a stand-in | Plasma 6; Sway with fish |
+| Real login script | SDDM's session script, with a real fish | The desktop: only a command that looks for `wnfp` | The file for fish |
+| Simulation | The script and the files it writes | The session: processes that only have the right names | Refusals, conflicts, updating, undoing, and personal files left untouched with bash, zsh and dash |
+
+**No complete graphical login was tested**: not from a login screen, nor with Steam started from the corrected session. GDM, greetd, GNOME, Hyprland, `uwsm`, Plasma on X11, and Sway with another shell than fish are not offered the correction. Hyprland could not start in the test environment, which has no graphics card.
+
 ## Not tested yet
 
-Neither by the project nor in a report: distributions other than Arch, complete GNOME, LXQt and COSMIC desktops, KDE Plasma on X11, choosing a folder on a complete KDE Plasma desktop, gamescope and the Steam Deck, Steam as a Flatpak or Snap, .NET programs, most real programs.
+Neither by the project nor in a report: distributions other than Arch, complete GNOME, LXQt and COSMIC desktops, KDE Plasma on X11, the `PATH` correction after a complete graphical login, choosing a folder on a complete KDE Plasma desktop, gamescope and the Steam Deck, Steam as a Flatpak or Snap, .NET programs, most real programs.

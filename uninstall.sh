@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: 2026 Camstraps
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# uninstall.sh [--yes]   Removes what install.sh wrote, and nothing else.
+# uninstall.sh [--yes]   Removes what install.sh wrote, and nothing else. The file made by install.sh --fix-path is only
+#                        removed if you accept, even with --yes: other programs may use ~/.local/bin by now.
 set -eu
 main() {
     dest=$HOME/.local/share/wine-native-picker prev=$HOME/.local/share/wine-native-picker.previous bin=$HOME/.local/bin
@@ -31,6 +32,11 @@ main() {
             case $answer in y|Y|yes) ;; *) echo "Nothing changed."; exit 0;; esac
         fi
     fi
+    path_setup="/usr/bin/python3 -I ./path-setup.py"
+    if [ -f "$dest/path-setup.py" ] && (cd "$dest" && $path_setup can-undo) 2>/dev/null; then
+        echo "install.sh --fix-path had added ~/.local/bin to your PATH. Keeping that does no harm."
+        (cd "$dest" && $path_setup uninstall) || true
+    fi
     for link in "$bin/wine-native-picker" "$bin/wnfp"; do
         [ "$(readlink "$link" 2>/dev/null)" != "$dest/bin/wine-native-picker" ] || rm "$link"
     done
@@ -58,7 +64,8 @@ steam_games() {
     /usr/bin/python3 -I - "$dest" "$bin" <<'P'
 import glob, os, re, sys
 own = {"", sys.argv[1] + "/bin/", sys.argv[2] + "/", "~/.local/bin/", "$HOME/.local/bin/"}
-uses = lambda s: any(m in own for m in re.findall(r'(?:^|[\s"\'])([^\s"\']*)(?:wine-native-picker|wnfp)(?=[\s"\'\\]|$)', s))
+# our own folder is taken out first, since it may hold spaces
+uses = lambda s: any(m in own for m in re.findall(r'(?:^|[\s"\'])([^\s"\']*)(?:wine-native-picker|wnfp)(?=[\s"\'\\]|$)', s.replace(sys.argv[2] + "/", "")))
 home, found = os.path.expanduser("~"), set()
 roots = {os.path.realpath(home + r) for r in ("/.local/share/Steam", "/.steam/steam", "/.var/app/com.valvesoftware.Steam/.local/share/Steam")}
 for root in roots:

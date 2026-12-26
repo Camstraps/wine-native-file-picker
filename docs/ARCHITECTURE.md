@@ -77,7 +77,14 @@ Limits visible to users are in [LIMITATIONS.md](LIMITATIONS.md).
 ## Installing
 
 - `install.sh` prepares the new version next to the old one, checks it, then swaps them by renaming. If a step fails, the installed version is put back. The version before stays in `wine-native-picker.previous`, whose own `install.sh` goes back to it.
-- `MANIFEST` lists the installed files and their checksums. `uninstall.sh` deletes those files and no others.
+- It ends by telling whether `wnfp` is found by its name, in the terminal and by Steam, and `install.sh --check-path` does only that. It reads the `PATH` of the running Steam in `/proc`. Steam's client may run in a container with another `PATH`, but starts games outside of it, so the process outside is the one read. Without Steam running, the `PATH` of the systemd user session only gives a hint. `--check-path` only reads and prints.
+- `path-setup.py` does `--fix-path` and `--undo-path`. All it can do is create one small file of its own, or remove it. It never edits a file of the user, and proposes a file only where that was tested:
+  - **Plasma 6 on Wayland**, recognised by `startplasma-wayland` and `KDE_SESSION_VERSION`: `~/.config/plasma-workspace/env/wnfp.sh`, which Plasma reads whatever the login manager and shell.
+  - **Sway started directly by SDDM, with fish as login shell**, recognised by its parent processes and by the checksum of SDDM's session script: `~/.config/fish/conf.d/wnfp.fish`.
+  - bash, zsh and dash have no such folder, so there it only gives the full path and a line to add oneself.
+  - It does not use `~/.config/environment.d`: Plasma replaces the `PATH` set there, and SDDM's script does not read it.
+- It writes only after a "y" typed in a terminal, never over an existing file, and not through symbolic links. It never runs the user's startup files. It removes its file only if nobody edited it.
+- `MANIFEST` lists the installed files and their checksums. `uninstall.sh` deletes those files and no others. It asks separately about the file of `--fix-path`, even with `--yes`, and keeps it by default.
 - Both refuse to act while a program uses the relay: deleting `private/` would take Wine's DLL away from it.
 - `package.sh VERSION` makes the archive and its checksum in `dist/`, or nothing if a file is missing, outdated or unexpected. The archive contains the built relay, so users need no compiler. The build is reproducible with the same tools.
 

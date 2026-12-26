@@ -98,12 +98,12 @@ WNFP installs for the current user only. No root needed.
 
 ### Install from a release (recommended)
 
-Nothing to compile. Download the `.tar.gz` and its `.sha256` from the [v0.1.0-alpha release](https://github.com/Camstraps/wine-native-file-picker/releases/tag/v0.1.0-alpha), then, in the download folder:
+Nothing to compile. Download the `.tar.gz` and its `.sha256` from the [v0.1.1-alpha release](https://github.com/Camstraps/wine-native-file-picker/releases/tag/v0.1.1-alpha), then, in the download folder:
 
 ```sh
-sha256sum -c wine-native-file-picker-0.1.0-alpha.tar.gz.sha256
-tar -xzf wine-native-file-picker-0.1.0-alpha.tar.gz
-cd wine-native-file-picker-0.1.0-alpha
+sha256sum -c wine-native-file-picker-0.1.1-alpha.tar.gz.sha256
+tar -xzf wine-native-file-picker-0.1.1-alpha.tar.gz
+cd wine-native-file-picker-0.1.1-alpha
 ./install.sh
 ```
 
@@ -449,7 +449,34 @@ The game does not start, or the log says `wnfp: command not found`. Either the t
 /home/YOU/.local/bin/wnfp %command%
 ```
 
-**To use the short name**, `~/.local/bin` must be in the `PATH` of your whole session. Setting it in `.bashrc` is often not enough: terminals read that file, but the desktop, and so Steam, may not. Add this line to the file your login shell reads, then log out and in again:
+**To use the short name**, `~/.local/bin` must be in the `PATH` of your whole session. Setting it in `.bashrc` is often not enough: terminals read that file, but the desktop, and so Steam, may not.
+
+Start Steam from your desktop, then see what it finds:
+
+```sh
+~/.local/share/wine-native-picker/install.sh --check-path
+```
+
+On two kinds of session, the script can add a small file of its own that makes the correction. It shows the file, then asks. Nothing is written without your "y", and your own files are never edited:
+
+```sh
+~/.local/share/wine-native-picker/install.sh --fix-path
+```
+
+| Session | File that `--fix-path` proposes to create |
+|---|---|
+| KDE Plasma 6, Wayland | `~/.config/plasma-workspace/env/wnfp.sh` |
+| Sway started by SDDM 0.20 or 0.21, with fish as login shell | `~/.config/fish/conf.d/wnfp.fish` |
+| Any other, such as GNOME, Hyprland, or Sway with bash or zsh | None: use the full path |
+
+**Log out and in again**, start Steam, then run `--check-path` once more. Keep the full path until it says that Steam finds `wnfp`: the correction was tested in an isolated environment, not through a complete login ([details](docs/COMPATIBILITY.md#automated-finding-wnfp-by-its-name)).
+
+To undo it, run `install.sh --undo-path`, or delete that file.
+
+<details>
+<summary><b>Do it yourself, on another session</b></summary>
+
+Add this line to the file your login shell reads, then log out and in again:
 
 ```sh
 export PATH="$PATH:$HOME/.local/bin"
@@ -464,6 +491,8 @@ With fish, run this once instead: `fish_add_path --universal --append ~/.local/b
 
 If Steam still does not find it, keep the full path: some login managers do not read these files.
 
+</details>
+
 **Still not working?** Open a [bug report](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=bug_report.yml), and remove personal information from your logs first.
 
 ## Updating & Uninstalling
@@ -474,7 +503,7 @@ Close the programs started with the tool first.
 |---|---|
 | Update | `./install.sh` from the new version |
 | Go back to the previous version | `~/.local/share/wine-native-picker.previous/install.sh` |
-| Uninstall | `~/.local/share/wine-native-picker/uninstall.sh` |
+| Uninstall | `~/.local/share/wine-native-picker/uninstall.sh`. It asks whether to remove the file of `--fix-path` too |
 
 > [!IMPORTANT]
 > Before uninstalling, take `wnfp` out of your Steam launch options, or those games will not start. The script lists the ones it finds, but never edits Steam's settings.
