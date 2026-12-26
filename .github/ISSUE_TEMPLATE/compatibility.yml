@@ -1,0 +1,179 @@
+name: Compatibility Report
+description: Tell us how Wine Native File Picker works on your system, whether it works or not.
+title: "[Compatibility] "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing Wine Native File Picker! Reports of setups that work are as useful as reports of setups that do not.
+
+        **This report will be public.** Please do not include personal information, such as your name, your user name or the paths of private files.
+
+  - type: input
+    id: wnfp-version
+    attributes:
+      label: Wine Native File Picker version
+      placeholder: "0.1.0-alpha"
+    validations:
+      required: true
+
+  - type: input
+    id: distribution
+    attributes:
+      label: Linux distribution
+      description: Include the version, if your distribution has one.
+      placeholder: "Example: Fedora 43"
+    validations:
+      required: true
+
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop environment
+      description: Your desktop environment or window manager, with its version if you know it.
+      placeholder: "Example: KDE Plasma 6.5"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: Wayland / X11
+      description: "Not sure? Run `echo $XDG_SESSION_TYPE` in a terminal."
+      options:
+        - Wayland
+        - X11
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: portal
+    attributes:
+      label: Native file chooser / XDG Portal backend
+      description: The file chooser that opened, or the portal backend installed. Write "Not sure" if you do not know.
+      placeholder: "Example: xdg-desktop-portal-kde"
+    validations:
+      required: true
+
+  - type: input
+    id: wine-version
+    attributes:
+      label: Wine or Proton version
+      description: The exact version, as shown by `wine --version` or in Steam's compatibility settings.
+      placeholder: "Example: GE-Proton 11-19"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: launcher
+    attributes:
+      label: Launcher
+      description: If you choose "Other", name it under "Additional information".
+      options:
+        - Wine
+        - Steam (native)
+        - Steam (Flatpak)
+        - Steam (Snap)
+        - UMU
+        - Lutris
+        - Heroic
+        - Bottles
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: application
+    attributes:
+      label: Application or game tested
+      description: Do not test with games protected by an anti-cheat, nor with competitive online games.
+      placeholder: "Example: Notepad++ 8.8"
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        ### Working features
+        For each feature, tell us whether it worked in your native file chooser. Leave "Not tested" for what you did not try.
+
+  - type: dropdown
+    id: open-file
+    attributes:
+      label: Open file
+      options:
+        - Working
+        - Not working
+        - Not tested
+      default: 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: multiple-selection
+    attributes:
+      label: Multiple selection
+      options:
+        - Working
+        - Not working
+        - Not tested
+      default: 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: save-file
+    attributes:
+      label: Save file
+      options:
+        - Working
+        - Not working
+        - Not tested
+      default: 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: folder-selection
+    attributes:
+      label: Folder selection
+      options:
+        - Working
+        - Not working
+        - Not tested
+      default: 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: cancellation
+    attributes:
+      label: Cancellation
+      options:
+        - Working
+        - Not working
+        - Not tested
+      default: 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall result
+      options:
+        - Fully working
+        - Partially working
+        - Not working
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional information
+      description: What did not work, what you could not test, or anything else worth knowing. Remove personal information from any output or screenshot.
+    validations:
+      required: false

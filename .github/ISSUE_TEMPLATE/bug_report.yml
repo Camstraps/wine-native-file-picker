@@ -1,0 +1,76 @@
+name: Bug Report
+description: Report something that does not work as expected.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem. Before you start, please check [Troubleshooting](https://github.com/Camstraps/wine-native-file-picker#troubleshooting) and the [known limitations](https://github.com/Camstraps/wine-native-file-picker/blob/main/docs/LIMITATIONS.md).
+
+        **This report will be public.** Please do not attach Wine or Windows DLLs.
+
+  - type: textarea
+    id: system
+    attributes:
+      label: System information
+      description: Please complete each line. Write "Not sure" where you do not know.
+      value: |
+        - Wine Native File Picker version:
+        - Linux distribution:
+        - Desktop environment:
+        - Wayland or X11:
+        - Native file chooser / XDG Portal backend:
+        - Wine or Proton version:
+        - Launcher:
+        - Application or game:
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description of the issue
+      description: A short summary of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command or the Steam launch options you used.
+      placeholder: |
+        1. Start the application with `wnfp wine application.exe`
+        2. Choose File > Open
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **Remove all personal information from your logs before posting them.** Look for user names, `/home/...` paths, file names, computer names, email addresses, account identifiers and access tokens.
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: The output with `WINE_NATIVE_PICKER_DEBUG=1`, with personal information removed. It is formatted as code automatically.
+      render: text
+    validations:
+      required: false

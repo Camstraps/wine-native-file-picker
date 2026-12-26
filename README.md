@@ -162,6 +162,8 @@ The files installed by v0.1.0-alpha were also used by hand on the same machine, 
 
 **Not tested, may or may not work:** KDE, GNOME and COSMIC, distributions other than Arch, Wine without the staging patches, other Wine and Proton versions, Lutris, Heroic, Bottles, Steam as a Flatpak or Snap, Steam Deck, gamescope, .NET programs.
 
+**Tried it on your system?** Whether it works or not, please send a [compatibility report](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=compatibility.yml).
+
 ## How it works
 
 <div align="center">
@@ -219,6 +221,8 @@ Choosing folders needs version 3 or later.
 </details>
 
 **The game does not start, or `wnfp: command not found`:** `~/.local/bin` is not in Steam's `PATH`, or the tool was removed while `wnfp` is still in the launch options.
+
+**Still not working?** Open a [bug report](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=bug_report.yml), and remove personal information from your logs first.
 
 ## Updating & Uninstalling
 
