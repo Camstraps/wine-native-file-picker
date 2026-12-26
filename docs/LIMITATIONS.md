@@ -17,7 +17,7 @@ The launcher makes the program see a different `comdlg32.dll` in place of Wine's
 - Wine or Proton versions whose `comdlg32` exports other functions than Wine 10 and 11, for example UMU-Proton 9.
 - `umu-run` without `PROTONPATH` set to the name or path of an installed Proton.
 - A compatibility tool that is only a script calling another Proton.
-- No working portal, or a portal older than FileChooser version 3 when a folder is asked for.
+- No working portal, a backend that cannot open its file chooser on your desktop, or a portal older than FileChooser version 3 when a folder is asked for.
 - User namespaces are disabled on the system.
 
 ## Differences from Wine's dialogs
@@ -27,7 +27,7 @@ The launcher makes the program see a different `comdlg32.dll` in place of Wine's
 - Opening returns existing files only.
 - The program learns the folder and selection once you have chosen, not while you browse.
 - Labels for the name field and the Cancel button, and places added by the program, are not shown.
-- The drives of the prefix (`C:`, `Z:`) are not listed. The portal has no way to add places to a file chooser.
+- The drives of the prefix (`C:`, `Z:`) are not among the chooser's shortcuts: the portal has no way to add places. `C:` can still be reached by browsing to the prefix, see [Finding the C: drive](../README.md#finding-the-c-drive).
 - Native Wayland windows: the chooser is not attached to the program's window.
 
 ## Security and privacy
@@ -43,4 +43,6 @@ By automated tests on one Arch Linux machine, 32 and 64-bit, against a simulated
 
 By hand, on Hyprland with the Folio file chooser: a test application (open, several files, folder, save, cancel, close), and one real game started from Steam with GE-Proton11-9 (opening files only).
 
-Not tested: other distributions, KDE, GNOME and COSMIC desktops, gamescope and the Steam Deck, Steam as a Flatpak or Snap, .NET programs, most real programs. With `xdg-desktop-portal-gtk` 1.15.3 on the invisible test screen, the dialog opens and cancelling works, but confirming a choice could not be demonstrated.
+By hand on 26 December 2026, with the public v0.1.0-alpha on Arch Linux, Omarchy and Hyprland, in a Windows application run with GE-Proton 11-9 through Steam: opening and really importing a file worked with the Folio, GTK, KDE, LXQt and COSMIC backends. Saving, folders and several files were not tried with the GTK, KDE, LXQt and COSMIC backends. The GNOME backend was unavailable on this Hyprland setup, for Firefox too, and the tool fell back to Wine's dialog.
+
+Not tested: other distributions, complete KDE, GNOME, LXQt and COSMIC desktops, gamescope and the Steam Deck, Steam as a Flatpak or Snap, .NET programs, most real programs. In the automated tests with `xdg-desktop-portal-gtk` 1.15.3, on an invisible screen, the dialog opened and cancelling worked, but confirming a choice could not be demonstrated. It has since worked by hand, as above.

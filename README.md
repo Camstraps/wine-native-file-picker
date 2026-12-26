@@ -10,10 +10,13 @@
 [![License: LGPL-2.1-or-later](https://img.shields.io/badge/license-LGPL--2.1--or--later-d79921?style=flat-square&labelColor=3c3836)](LICENSE)
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-d79921?style=flat-square&labelColor=3c3836)
 
+[![Send a Compatibility Report](https://img.shields.io/badge/Send_a-Compatibility_Report-d79921?style=for-the-badge&labelColor=3c3836)](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=compatibility.yml)
+
 [Overview](#overview) ·
 [Features](#features) ·
 [Installation](#installation) ·
 [Usage](#usage) ·
+[File picker](#choosing-your-file-picker) ·
 [Compatibility](#compatibility) ·
 [How it works](#how-it-works)
 <br>
@@ -29,7 +32,7 @@
 
 Windows programs started with Wine or Proton normally show Wine's own file dialogs. With this tool, they open **your desktop's file chooser** instead, through [XDG Desktop Portal](https://flatpak.github.io/xdg-desktop-portal/).
 
-Wine, Proton, Steam and your prefixes are not modified. When a request is not fully understood, the program simply gets Wine's dialog, as if the tool were not there.
+It is optional and works application by application: only the ones you start with `wnfp` use it. Wine, Proton, Steam and your prefixes are not modified. When a request is not fully understood, the program simply gets Wine's dialog, as if the tool were not there.
 
 <div align="center">
 <table>
@@ -45,18 +48,6 @@ Wine, Proton, Steam and your prefixes are not modified. When a request is not fu
 <sub>Same program, same folder, same scale. Shown here: Folio with a Gruvbox theme. Yours will look like your own desktop.</sub>
 </div>
 
-<br>
-
-<details>
-<summary><b>See it in action</b></summary>
-<br>
-<div align="center">
-<img src="assets/demo.gif" alt="Browsing a folder in the Folio file chooser and selecting Meeting notes.txt" width="875">
-<br>
-<sub>Folio, opened by a Windows program running in Wine.</sub>
-</div>
-</details>
-
 ## Features
 
 - **Open, save, choose a folder:** one or several files, in the classic and the modern Windows dialogs.
@@ -64,7 +55,7 @@ Wine, Proton, Steam and your prefixes are not modified. When a request is not fu
 - **Programs stay responsive** while the chooser is open.
 - **Cancel means cancel:** Wine's dialog never pops up afterwards.
 - **32-bit and 64-bit** programs, including inside Steam's containers.
-- **Nothing permanent:** the change exists in memory, for that program only, and disappears with it.
+- **Nothing permanent:** a temporary mount, private to the application, covers one Wine file while it runs. The files of Wine and Proton never change.
 
 > [!WARNING]
 > **Do not use this tool with games protected by an anti-cheat, nor with competitive online games.**
@@ -72,16 +63,18 @@ Wine, Proton, Steam and your prefixes are not modified. When a request is not fu
 
 ## Installation
 
-Installs for the current user only. No root needed.
+WNFP installs for the current user only. No root needed.
 
-**Requirements**
+**To run it, you need:**
 
 - bubblewrap, with unprivileged user namespaces allowed
 - Python 3.9 or later, as `/usr/bin/python3`
-- xdg-desktop-portal, with a backend that provides a file chooser
+- xdg-desktop-portal, with a [backend that provides a file chooser](#choosing-your-file-picker)
 - a supported Wine or Proton, see [Compatibility](#compatibility)
 
-**From a release archive**
+### Install from a release (recommended)
+
+Nothing to compile. Download the `.tar.gz` and its `.sha256` from the [v0.1.0-alpha release](https://github.com/Camstraps/wine-native-file-picker/releases/tag/v0.1.0-alpha), then, in the download folder:
 
 ```sh
 sha256sum -c wine-native-file-picker-0.1.0-alpha.tar.gz.sha256
@@ -90,35 +83,176 @@ cd wine-native-file-picker-0.1.0-alpha
 ./install.sh
 ```
 
-**From source**, with mingw-w64 GCC (x86_64 and i686) and `winebuild`:
+If the first command reports a mismatch, stop and download the files again.
+
+### Build from source
+
+**Only to build it, you also need:**
+
+- Git
+- mingw-w64 GCC, for x86_64 and i686
+- `winebuild`, from Wine
 
 ```sh
+git clone https://github.com/Camstraps/wine-native-file-picker.git
+cd wine-native-file-picker
 ./build.sh
 ./install.sh
 ```
 
-`~/.local/bin` must be in your `PATH`, and in the one Steam sees. Otherwise, use the full path: `/home/YOU/.local/bin/wnfp`.
+> [!NOTE]
+> Both methods put `wnfp` in `~/.local/bin`, which must be in your `PATH`, and in the one Steam sees. Otherwise, use the full path: `/home/YOU/.local/bin/wnfp`.
 
 ## Usage
 
-Put `wnfp` in front of the command. It is short for `wine-native-picker`; both are the same.
+Installing changes nothing by itself. You turn WNFP on for one application at a time, by putting `wnfp` in front of its command. Remove it, and the application is back to Wine's dialogs.
 
-| Where | Command |
-|---|---|
-| Steam launch options | `wnfp %command%` |
-| Wine | `wnfp wine application.exe` |
-| umu | `PROTONPATH=GE-Proton11-19-x86_64 wnfp umu-run application.exe` |
+### Steam — Launch options
 
-For umu, `PROTONPATH` must be the name or full path of a Proton that is already installed.
+```sh
+wnfp %command%
+```
+
+### Wine
+
+```sh
+wnfp wine application.exe
+```
+
+### UMU
+
+```sh
+PROTONPATH=GE-Proton11-19-x86_64 wnfp umu-run application.exe
+```
+
+`PROTONPATH` must be the name or full path of a Proton that is already installed.
+
+### Good to know
+
+`wnfp` is short for `wine-native-picker`; both are the same.
 
 > [!NOTE]
 > The first start of a game, and the first one after changing Proton, keeps Wine's dialogs. Close it and start again.
 
-To turn the tool off for one start:
+To turn WNFP off for one start, add `WINE_NATIVE_PICKER_DISABLE=1`. For example, in Steam:
 
 ```sh
 WINE_NATIVE_PICKER_DISABLE=1 wnfp %command%
 ```
+
+## Choosing your file picker
+
+**Folio is not required.** It is simply the file picker shown in the screenshots. WNFP opens the one set up in **XDG Desktop Portal**, which may differ from your default file manager. It follows your system's configuration and never changes it.
+
+| | What it is | Chosen by |
+|---|---|---|
+| **File manager** | The application you browse your files with | Your default applications |
+| **File picker** | The window an application opens to ask for a file | The portal *backend* set for `FileChooser` |
+
+<details>
+<summary><b>How to choose another file picker</b></summary>
+<br>
+
+> [!IMPORTANT]
+> This setting is not specific to WNFP. It also changes the picker of the Linux applications that use the portal, such as Firefox when it is set up to do so.
+
+**Main backends**
+
+| Backend | Name to use | Package on Arch Linux |
+|---|---|---|
+| GTK | `gtk` | `xdg-desktop-portal-gtk` |
+| KDE | `kde` | `xdg-desktop-portal-kde` |
+| GNOME | `gnome` | `xdg-desktop-portal-gnome` |
+| LXQt | `lxqt` | `xdg-desktop-portal-lxqt` |
+| COSMIC | `cosmic` | `xdg-desktop-portal-cosmic` |
+| [Folio](https://github.com/omacom/folio) | `folio` | `folio`, from the Omarchy repository |
+
+A backend may not work outside its own desktop. See [what was tested](#file-picker-backends).
+
+**1. Identify your desktop**
+
+```sh
+echo $XDG_CURRENT_DESKTOP
+```
+
+The answer, in lower case, gives the name of your configuration file: `Hyprland` means `hyprland-portals.conf`. If it lists several names separated by colons, they are tried in that order.
+
+**2. List the installed backends that provide a file picker**
+
+```sh
+grep -l FileChooser /usr/share/xdg-desktop-portal/portals/*.portal
+```
+
+`kde.portal` means that the name to use is `kde`.
+
+**3. Find the configuration in use**
+
+```sh
+ls ~/.config/xdg-desktop-portal/ \
+   /etc/xdg/xdg-desktop-portal/ \
+   /etc/xdg-desktop-portal/ \
+   /usr/share/xdg-desktop-portal/
+```
+
+These are the usual locations. They can differ if variables such as `XDG_CONFIG_HOME`, `XDG_CONFIG_DIRS` or `XDG_DATA_DIRS` are set. Folders that do not exist are normal. They are searched in the order written in the command, and the first one that holds a file for your desktop takes priority. In each folder, a plain `portals.conf` is used if there is no file named after your desktop.
+
+**4. Back up, or make your own copy.** Example for Hyprland; adapt the file name to your desktop.
+
+If the file is already in `~/.config`, back it up:
+
+```sh
+cd ~/.config/xdg-desktop-portal
+cp hyprland-portals.conf hyprland-portals.conf.backup
+```
+
+Otherwise, copy **the file actually in use**, found in step 3, and leave the original alone. It may be in `/etc` rather than `/usr/share`, and copying the right one keeps its custom settings. Replace the first path with yours:
+
+```sh
+mkdir -p ~/.config/xdg-desktop-portal
+cp /usr/share/xdg-desktop-portal/hyprland-portals.conf ~/.config/xdg-desktop-portal/
+```
+
+**5. Change only the file picker.** Open the file in `~/.config/xdg-desktop-portal/` with a text editor. Under `[preferred]`, edit the `FileChooser` line, or add it if there is none. Leave every other line as it is. To use KDE's picker on Hyprland:
+
+```ini
+[preferred]
+default=hyprland;gtk
+org.freedesktop.impl.portal.FileChooser=kde;gtk
+```
+
+Here, `gtk` is used if the `kde` backend is not installed. Screen sharing and the rest still follow `default`.
+
+**6. Restart the portal**
+
+> [!WARNING]
+> This may interrupt screen sharing and recording in progress. Finish them first.
+
+```sh
+systemctl --user restart xdg-desktop-portal.service
+```
+
+Then open a file in an application. One that was already running may have to be restarted.
+
+**Go back to your initial configuration**
+
+If you made a backup:
+
+```sh
+cd ~/.config/xdg-desktop-portal
+mv hyprland-portals.conf.backup hyprland-portals.conf
+```
+
+If you made a copy of a system file, remove that copy instead:
+
+```sh
+rm ~/.config/xdg-desktop-portal/hyprland-portals.conf
+```
+
+Then restart the portal as in step 6.
+
+Official documentation: [portals.conf](https://flatpak.github.io/xdg-desktop-portal/docs/portals.conf.html) and [XDG Desktop Portal](https://flatpak.github.io/xdg-desktop-portal/).
+
+</details>
 
 ## Compatibility
 
@@ -142,13 +276,31 @@ This is alpha software, so the two kinds of evidence are kept apart:
 
 Experimental and Hotfix were tested as installed on 25 December 2026.
 
-### Desktops and file choosers
+### File picker backends
 
-| Environment | Used by hand | Automated tests |
-|---|:---:|:---:|
-| Folio on Hyprland | ✅ Open, several files, folder, save, cancel | – |
-| Folio on an invisible Sway screen | – | ✅ |
-| xdg-desktop-portal-gtk 1.15.3, same screen | – | ⚠️ Opens and cancels; confirming a choice not demonstrated |
+A backend is only the part that shows the picker. The tests by hand were made on **Hyprland**, not on each backend's own desktop.
+
+| Backend | By hand: open a file | By hand: several files, folder, save | Automated tests |
+|---|:---:|:---:|:---:|
+| Folio | ✅ | ✅ With a test application | ✅ |
+| GTK | ✅ | Not tested | ⚠️ Opens and cancels; confirming a choice not demonstrated |
+| KDE | ✅ | Not tested | Not tested |
+| LXQt | ✅ | Not tested | Not tested |
+| COSMIC | ✅ | Not tested | Not tested |
+| GNOME | ❌ Unavailable on our Hyprland setup | Not tested | Not tested |
+
+- **Open a file, by hand:** ✅ means that a Windows application really imported the chosen file. Tested with WNFP v0.1.0-alpha and GE-Proton 11-9, through Steam.
+- **Automated tests:** run on an invisible Sway screen, not on Hyprland.
+- **GNOME:** its backend reported `Non-compatible display server, exposing settings only`, and Firefox could not open its picker either. WNFP correctly fell back to Wine's dialog.
+
+Detailed results and dates: [docs/LIMITATIONS.md](docs/LIMITATIONS.md#what-was-tested).
+
+### Desktop environments
+
+| Desktop | Used by hand |
+|---|:---:|
+| Hyprland, with Omarchy on Arch Linux | ✅ |
+| KDE Plasma, GNOME, LXQt, COSMIC | Not tested as complete desktops |
 
 ### Ways to start
 
@@ -158,9 +310,7 @@ Experimental and Hotfix were tested as installed on 25 December 2026.
 | Steam, native package | ✅ | Containers only (Steam Linux Runtime 4, sniper) |
 | `umu-run` | – | ✅ GE-Proton 11-19 |
 
-The files installed by v0.1.0-alpha were also used by hand on the same machine, successfully.
-
-**Not tested, may or may not work:** KDE, GNOME and COSMIC, distributions other than Arch, Wine without the staging patches, other Wine and Proton versions, Lutris, Heroic, Bottles, Steam as a Flatpak or Snap, Steam Deck, gamescope, .NET programs.
+**Not tested, may or may not work:** complete KDE, GNOME, LXQt and COSMIC desktops, distributions other than Arch, Wine without the staging patches, other Wine and Proton versions, Lutris, Heroic, Bottles, Steam as a Flatpak or Snap, Steam Deck, gamescope, .NET programs.
 
 **Tried it on your system?** Whether it works or not, please send a [compatibility report](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=compatibility.yml).
 
@@ -172,7 +322,9 @@ The files installed by v0.1.0-alpha were also used by hand on the same machine, 
 
 <br>
 
-WNFP places a small relay in front of Wine's file dialogs, in memory and for that program only. Requests it fully understands go to your desktop's file picker through XDG Desktop Portal, and your choice is handed back to the application. Anything else falls back to Wine's own dialog.
+WNFP starts the application with a temporary, private mount: a small relay covers Wine's `comdlg32.dll`, for that application and what it starts. Other programs do not see it, nothing is permanently changed in Wine or Proton, and the mount disappears once the application is closed.
+
+Requests the relay fully understands go to your desktop's file picker through XDG Desktop Portal, and your choice is handed back to the application. Anything else falls back to Wine's own dialog.
 
 Learn more in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -180,11 +332,22 @@ Learn more in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **Wine's dialog remains** in a prefix already in use, for programs that customise their dialogs, and for the old folder dialog (`SHBrowseForFolder`).
 - **Replacing a file** may be asked twice, on purpose, to protect your files.
-- **Windows drives** such as `C:` are not listed in the chooser: the portal has no way to add places.
+- **Windows drives** such as `C:` are not among the picker's shortcuts, but you can [browse to them](#finding-the-c-drive).
 - **`sudo`** and other setuid programs do not work in what is started with the tool.
 - **It is not a sandbox.** The program keeps all the access it had.
 
 Full list, with security and privacy notes: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
+### Finding the C: drive
+
+`C:` is an ordinary folder inside the prefix. Typical locations:
+
+| Started with | `C:` is in |
+|---|---|
+| Wine | `~/.wine/drive_c/` |
+| Steam Proton | `<SteamLibrary>/steamapps/compatdata/<AppID>/pfx/drive_c/` |
+
+These paths depend on your setup, for example on `WINEPREFIX` or on where your Steam library is. Folders whose name starts with a dot, such as `.wine`, are hidden: show hidden files in the picker to see them.
 
 ## Troubleshooting
 
@@ -239,11 +402,17 @@ Close the programs started with the tool first.
 
 ## Contributing
 
-Reports from **KDE, GNOME and distributions other than Arch** help the most. Please include:
+**Your report helps, even when everything works.** Two short forms guide you:
 
-- the output with `WINE_NATIVE_PICKER_DEBUG=1`, with personal paths removed
-- your Wine or Proton version, and how you start the program
-- your distribution, desktop and portal backend
+<div align="center">
+
+[![Send a Compatibility Report](https://img.shields.io/badge/Send_a-Compatibility_Report-d79921?style=for-the-badge&labelColor=3c3836)](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=compatibility.yml)
+[![Open a Bug Report](https://img.shields.io/badge/Open_a-Bug_Report-d79921?style=for-the-badge&labelColor=3c3836)](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=bug_report.yml)
+
+</div>
+
+- **Compatibility Report:** you tried an application, a desktop or a launcher. Complete **KDE, GNOME, LXQt and COSMIC** desktops and **distributions other than Arch** help the most.
+- **Bug Report:** something does not work as expected. Add the output with `WINE_NATIVE_PICKER_DEBUG=1`, with personal information removed.
 
 Please do not attach Wine or Windows DLLs. For code changes, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
