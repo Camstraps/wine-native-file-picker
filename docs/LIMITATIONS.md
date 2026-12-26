@@ -43,6 +43,12 @@ By automated tests on one Arch Linux machine, 32 and 64-bit, against a simulated
 
 By hand, on Hyprland with the Folio file chooser: a test application (open, several files, folder, save, cancel, close), and one real game started from Steam with GE-Proton11-9 (opening files only).
 
-By hand on 26 December 2026, with the public v0.1.0-alpha on Arch Linux, Omarchy and Hyprland, in a Windows application run with GE-Proton 11-9 through Steam: opening and really importing a file worked with the Folio, GTK, KDE, LXQt and COSMIC backends. Saving, folders and several files were not tried with the GTK, KDE, LXQt and COSMIC backends. The GNOME backend was unavailable on this Hyprland setup, for Firefox too, and the tool fell back to Wine's dialog.
+By hand on 26 December 2026, with the public v0.1.0-alpha on Arch Linux, Omarchy and Hyprland, in a Windows application run with GE-Proton 11-9 through Steam: opening and really importing a file worked with the Folio, GTK, KDE, LXQt and COSMIC backends. Saving, folders and several files were not tried by hand with the GTK, KDE, LXQt and COSMIC backends. The GNOME backend was unavailable on this Hyprland setup, for Firefox too, and the tool fell back to Wine's dialog.
 
-Not tested: other distributions, complete KDE, GNOME, LXQt and COSMIC desktops, gamescope and the Steam Deck, Steam as a Flatpak or Snap, .NET programs, most real programs. In the automated tests with `xdg-desktop-portal-gtk` 1.15.3, on an invisible screen, the dialog opened and cancelling worked, but confirming a choice could not be demonstrated. It has since worked by hand, as above.
+Automated on 26 December 2026, with Wine 11.23 (Staging) on an invisible Sway screen, a virtual mouse and keyboard, and a test application that logs what it receives: the Folio 0.8.7, GTK 1.15.3, KDE 6.8.3, LXQt 1.5.0 and COSMIC 1.12.0 backends. Opening a file, selecting two files, choosing a folder, saving under a new name, saving over an existing file and cancelling returned the right result with all five, and Wine's dialog never opened. The test application writes no file. Reservations:
+
+- KDE: its backend asks `org.freedesktop.portal.Documents` before it accepts a starting folder. That service needs FUSE and cannot run in the test environment, so a minimal stand-in answered in its place.
+- COSMIC: the picker ignored the compositor's request to close its window, and the application kept waiting. Cancel and Escape work. Not checked on Hyprland.
+- GTK: cancelling was tested with the button only, not with Escape.
+
+Not tested: other distributions, complete KDE, GNOME, LXQt and COSMIC desktops, gamescope and the Steam Deck, Steam as a Flatpak or Snap, .NET programs, most real programs.

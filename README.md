@@ -48,6 +48,30 @@ It is optional and works application by application: only the ones you start wit
 <sub>Same program, same folder, same scale. Shown here: Folio with a Gruvbox theme. Yours will look like your own desktop.</sub>
 </div>
 
+<details>
+<summary><strong>See the five file pickers: Folio, GTK, KDE, LXQt and COSMIC</strong></summary>
+
+<br>
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><strong>Folio</strong><br><img src="assets/pickers/folio.png" alt="The Folio file picker showing a Documents folder, with Meeting notes.txt selected" width="376"></td>
+    <td align="center"><strong>GTK</strong><br><img src="assets/pickers/gtk.png" alt="The GTK file picker showing a Documents folder, with Meeting notes.txt selected" width="387"></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>KDE</strong><br><img src="assets/pickers/kde.png" alt="The KDE file picker showing a Documents folder, with Meeting notes.txt selected" width="387"></td>
+    <td align="center"><strong>LXQt</strong><br><img src="assets/pickers/lxqt.png" alt="The LXQt file picker showing a Documents folder, with Meeting notes.txt selected" width="387"></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><strong>COSMIC</strong><br><img src="assets/pickers/cosmic.png" alt="The COSMIC file picker showing a Documents folder, with Meeting notes.txt selected" width="440"></td>
+  </tr>
+</table>
+<sub>Same Windows program, same folder, same scale. These are the pickers alone, not complete desktops.<br>Folio: Gruvbox colors. GTK: Adwaita dark. KDE: Breeze Dark. LXQt: Graphite. COSMIC: default look.</sub>
+</div>
+
+</details>
+
 ## Features
 
 - **Open, save, choose a folder:** one or several files, in the classic and the modern Windows dialogs.
@@ -278,20 +302,36 @@ Experimental and Hotfix were tested as installed on 25 December 2026.
 
 ### File picker backends
 
-A backend is only the part that shows the picker. The tests by hand were made on **Hyprland**, not on each backend's own desktop.
+A backend is only the part that shows the picker. **None of these results covers a complete KDE, LXQt or COSMIC desktop.**
 
-| Backend | By hand: open a file | By hand: several files, folder, save | Automated tests |
-|---|:---:|:---:|:---:|
-| Folio | ✅ | ✅ With a test application | ✅ |
-| GTK | ✅ | Not tested | ⚠️ Opens and cancels; confirming a choice not demonstrated |
-| KDE | ✅ | Not tested | Not tested |
-| LXQt | ✅ | Not tested | Not tested |
-| COSMIC | ✅ | Not tested | Not tested |
-| GNOME | ❌ Unavailable on our Hyprland setup | Not tested | Not tested |
+**By hand, on Hyprland**
 
-- **Open a file, by hand:** ✅ means that a Windows application really imported the chosen file. Tested with WNFP v0.1.0-alpha and GE-Proton 11-9, through Steam.
-- **Automated tests:** run on an invisible Sway screen, not on Hyprland.
-- **GNOME:** its backend reported `Non-compatible display server, exposing settings only`, and Firefox could not open its picker either. WNFP correctly fell back to Wine's dialog.
+| | Folio | GTK | KDE | LXQt | COSMIC | GNOME |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Open a file ¹ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ ² |
+| Several files, folder, save | ✅ ³ | – | – | – | – | – |
+
+**Automated, on an invisible Sway screen** ⁴
+
+| | Folio | GTK | KDE | LXQt | COSMIC |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Open a file | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Select several files | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Choose a folder | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Save under a new name | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Save over an existing file | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Cancel | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Start in the requested folder | ✅ | ✅ | ✅ ⁵ | ✅ | ✅ |
+| Close the picker's window | ✅ | ✅ | ✅ | ✅ | ⚠️ ⁶ |
+
+✅ works · ⚠️ see the note · ❌ unavailable or failed on the tested setup · – not tested
+
+1. A Windows application really imported the chosen file. WNFP v0.1.0-alpha and GE-Proton 11-9, through Steam.
+2. **GNOME:** its backend reported `Non-compatible display server, exposing settings only`, and Firefox could not open its picker either. WNFP correctly fell back to Wine's dialog. Not part of the automated tests.
+3. With a test application.
+4. With Wine 11.23 (Staging) and a test application, which logs the paths it receives. It writes no file, so "save" means that it got the right path.
+5. **KDE:** its backend asks the desktop's document service before it accepts a starting folder. That service cannot run in the test environment, so a minimal stand-in answered in its place.
+6. **COSMIC:** the picker ignored a request from the window manager to close it, and the application kept waiting. Its Cancel button and the Escape key work. Seen on Sway; not checked on Hyprland.
 
 Detailed results and dates: [docs/LIMITATIONS.md](docs/LIMITATIONS.md#what-was-tested).
 
