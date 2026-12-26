@@ -456,6 +456,12 @@ Close the programs started with the tool first.
 
 Please do not attach Wine or Windows DLLs. For code changes, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## AI-assisted development
+
+I developed this project with the help of Claude (AI).
+I direct its development, perform compatibility testing,
+and take responsibility for the published releases.
+
 ## License
 
 [LGPL-2.1-or-later](LICENSE). Copyright © 2026 Camstraps. Third-party material is listed in [NOTICE](NOTICE).
