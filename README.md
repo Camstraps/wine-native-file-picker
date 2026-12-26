@@ -125,7 +125,7 @@ cd wine-native-file-picker
 ```
 
 > [!NOTE]
-> Both methods put `wnfp` in `~/.local/bin`, which must be in your `PATH`, and in the one Steam sees. Otherwise, use the full path: `/home/YOU/.local/bin/wnfp`.
+> Both methods put `wnfp` in `~/.local/bin`. If that folder is not in the `PATH` that Steam sees, use the full path instead: `/home/YOU/.local/bin/wnfp`. A terminal that finds `wnfp` does not prove that Steam does, see [Steam does not find wnfp](#steam-does-not-find-wnfp).
 
 ## Usage
 
@@ -280,12 +280,26 @@ Official documentation: [portals.conf](https://flatpak.github.io/xdg-desktop-por
 
 ## Compatibility
 
-This is alpha software, so the two kinds of evidence are kept apart:
+This is alpha software, so the three kinds of evidence are kept apart:
 
-- **Used by hand:** a person used it on a real desktop.
+- **Community reports:** sent by users about their own systems, and not reproduced by the project. They have [their own section](#community-reports) and are not counted in the other tables.
+- **Used by hand:** the project's author used it on a real desktop.
 - **Automated tests:** run on one Arch Linux machine. For each Wine and Proton version, 9,300 checks against a *simulated* portal, without a real file chooser.
 
+### Community reports
+
+| Desktop | Distribution | Wine / Proton | Community reports |
+|---|---|---|---|
+| KDE Plasma 6.8.4, Wayland | Arch Linux | Proton-CachyOS 11.0-20261204<br>Wine 11.23 (Staging) | 2 positive, 0 partial, 0 negative ([#1](https://github.com/Camstraps/wine-native-file-picker/issues/1), [#2](https://github.com/Camstraps/wine-native-file-picker/issues/2)) |
+
+- **Positive:** everything the reporter tried worked. **Partial:** some of it did. **Negative:** none of it did.
+- A report covers only what its author tried, with one Wine or Proton version. **A positive report does not mean that every feature works:** no report has tested choosing a folder yet, for example.
+
+**[View detailed compatibility results](docs/COMPATIBILITY.md)**
+
 ### Wine and Proton
+
+These are the project's own tests.
 
 | Version | Used by hand | Automated tests |
 |---|:---:|:---:|
@@ -302,7 +316,7 @@ Experimental and Hotfix were tested as installed on 25 December 2026.
 
 ### File picker backends
 
-A backend is only the part that shows the picker. **None of these results covers a complete KDE, LXQt or COSMIC desktop.**
+A backend is only the part that shows the picker. **None of these results covers a complete KDE, LXQt or COSMIC desktop.** For KDE Plasma, see the [community reports](#community-reports).
 
 **By hand, on Hyprland**
 
@@ -333,14 +347,16 @@ A backend is only the part that shows the picker. **None of these results covers
 5. **KDE:** its backend asks the desktop's document service before it accepts a starting folder. That service cannot run in the test environment, so a minimal stand-in answered in its place.
 6. **COSMIC:** the picker ignored a request from the window manager to close it, and the application kept waiting. Its Cancel button and the Escape key work. Seen on Sway; not checked on Hyprland.
 
-Detailed results and dates: [docs/LIMITATIONS.md](docs/LIMITATIONS.md#what-was-tested).
+Detailed results and dates: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#project-tests).
 
 ### Desktop environments
+
+The project's own use, on complete desktops. For the others, see the [community reports](#community-reports).
 
 | Desktop | Used by hand |
 |---|:---:|
 | Hyprland, with Omarchy on Arch Linux | ✅ |
-| KDE Plasma, GNOME, LXQt, COSMIC | Not tested as complete desktops |
+| KDE Plasma, GNOME, LXQt, COSMIC | Not tested by the project |
 
 ### Ways to start
 
@@ -350,7 +366,7 @@ Detailed results and dates: [docs/LIMITATIONS.md](docs/LIMITATIONS.md#what-was-t
 | Steam, native package | ✅ | Containers only (Steam Linux Runtime 4, sniper) |
 | `umu-run` | – | ✅ GE-Proton 11-19 |
 
-**Not tested, may or may not work:** complete KDE, GNOME, LXQt and COSMIC desktops, distributions other than Arch, Wine without the staging patches, other Wine and Proton versions, Lutris, Heroic, Bottles, Steam as a Flatpak or Snap, Steam Deck, gamescope, .NET programs.
+**Not tested by anyone yet, may or may not work:** complete GNOME, LXQt and COSMIC desktops, KDE Plasma on X11, choosing a folder on a complete KDE Plasma desktop, distributions other than Arch, Wine without the staging patches, other Wine and Proton versions, Lutris, Heroic, Bottles, Steam as a Flatpak or Snap, Steam Deck, gamescope, .NET programs.
 
 **Tried it on your system?** Whether it works or not, please send a [compatibility report](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=compatibility.yml).
 
@@ -423,7 +439,30 @@ Choosing folders needs version 3 or later.
 
 </details>
 
-**The game does not start, or `wnfp: command not found`:** `~/.local/bin` is not in Steam's `PATH`, or the tool was removed while `wnfp` is still in the launch options.
+### Steam does not find wnfp
+
+The game does not start, or the log says `wnfp: command not found`. Either the tool was removed while `wnfp` is still in the launch options, or `~/.local/bin` is not in Steam's `PATH`.
+
+**The simple fix** does not depend on `PATH`. Write the full path in the launch options, with your user name:
+
+```sh
+/home/YOU/.local/bin/wnfp %command%
+```
+
+**To use the short name**, `~/.local/bin` must be in the `PATH` of your whole session. Setting it in `.bashrc` is often not enough: terminals read that file, but the desktop, and so Steam, may not. Add this line to the file your login shell reads, then log out and in again:
+
+```sh
+export PATH="$PATH:$HOME/.local/bin"
+```
+
+| Login shell | File |
+|---|---|
+| bash | The first of `~/.bash_profile`, `~/.bash_login` and `~/.profile` that exists. If there is none, `~/.profile` |
+| zsh | `~/.zprofile` |
+
+With fish, run this once instead: `fish_add_path --universal --append ~/.local/bin`
+
+If Steam still does not find it, keep the full path: some login managers do not read these files.
 
 **Still not working?** Open a [bug report](https://github.com/Camstraps/wine-native-file-picker/issues/new?template=bug_report.yml), and remove personal information from your logs first.
 
@@ -451,7 +490,7 @@ Close the programs started with the tool first.
 
 </div>
 
-- **Compatibility Report:** you tried an application, a desktop or a launcher. Complete **KDE, GNOME, LXQt and COSMIC** desktops and **distributions other than Arch** help the most.
+- **Compatibility Report:** you tried an application, a desktop or a launcher. Complete **GNOME, LXQt and COSMIC** desktops, **choosing a folder on KDE Plasma** and **distributions other than Arch** help the most.
 - **Bug Report:** something does not work as expected. Add the output with `WINE_NATIVE_PICKER_DEBUG=1`, with personal information removed.
 
 Please do not attach Wine or Windows DLLs. For code changes, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

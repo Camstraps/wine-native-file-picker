@@ -20,6 +20,8 @@ The launcher makes the program see a different `comdlg32.dll` in place of Wine's
 - No working portal, a backend that cannot open its file chooser on your desktop, or a portal older than FileChooser version 3 when a folder is asked for.
 - User namespaces are disabled on the system.
 
+If the portal itself crashes while a chooser is open, the program goes on with Wine's dialog, but the chooser's window may stay on the screen. Seen with the Folio and GTK backends, with other portal clients too: the tool can no longer reach that window. Close it by hand; what you choose in it is ignored.
+
 ## Differences from Wine's dialogs
 
 - The question before replacing a file may appear twice: once from the desktop, once from Wine. The portal does not promise to ask, so the second one is kept to protect your files.
@@ -39,16 +41,7 @@ The launcher makes the program see a different `comdlg32.dll` in place of Wine's
 
 ## What was tested
 
-By automated tests on one Arch Linux machine, 32 and 64-bit, against a simulated portal: Wine 11.23, Proton 10.0, 11.0, Experimental and Hotfix, several GE-Proton 10 and 11, Proton-CachyOS 11, UMU-Proton 10.
+The results are kept elsewhere. What they do not list may or may not work.
 
-By hand, on Hyprland with the Folio file chooser: a test application (open, several files, folder, save, cancel, close), and one real game started from Steam with GE-Proton11-9 (opening files only).
-
-By hand on 26 December 2026, with the public v0.1.0-alpha on Arch Linux, Omarchy and Hyprland, in a Windows application run with GE-Proton 11-9 through Steam: opening and really importing a file worked with the Folio, GTK, KDE, LXQt and COSMIC backends. Saving, folders and several files were not tried by hand with the GTK, KDE, LXQt and COSMIC backends. The GNOME backend was unavailable on this Hyprland setup, for Firefox too, and the tool fell back to Wine's dialog.
-
-Automated on 26 December 2026, with Wine 11.23 (Staging) on an invisible Sway screen, a virtual mouse and keyboard, and a test application that logs what it receives: the Folio 0.8.7, GTK 1.15.3, KDE 6.8.3, LXQt 1.5.0 and COSMIC 1.12.0 backends. Opening a file, selecting two files, choosing a folder, saving under a new name, saving over an existing file and cancelling returned the right result with all five, and Wine's dialog never opened. The test application writes no file. Reservations:
-
-- KDE: its backend asks `org.freedesktop.portal.Documents` before it accepts a starting folder. That service needs FUSE and cannot run in the test environment, so a minimal stand-in answered in its place.
-- COSMIC: the picker ignored the compositor's request to close its window, and the application kept waiting. Cancel and Escape work. Not checked on Hyprland.
-- GTK: cancelling was tested with the button only, not with Escape.
-
-Not tested: other distributions, complete KDE, GNOME, LXQt and COSMIC desktops, gamescope and the Steam Deck, Steam as a Flatpak or Snap, .NET programs, most real programs.
+- [Compatibility](../README.md#compatibility): overview, in the README.
+- [Compatibility register](COMPATIBILITY.md): the [community reports](COMPATIBILITY.md#community-reports), the [project's own tests](COMPATIBILITY.md#project-tests) and what is [not tested yet](COMPATIBILITY.md#not-tested-yet).
