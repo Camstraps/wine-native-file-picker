@@ -14,7 +14,7 @@ body:
     id: wnfp-version
     attributes:
       label: Wine Native File Picker version
-      placeholder: "0.1.0-alpha"
+      placeholder: "0.2.0-beta"
     validations:
       required: true
 
@@ -97,7 +97,7 @@ body:
     attributes:
       value: |
         ### Working features
-        For each feature, tell us whether it worked in your native file chooser. Leave "Not tested" for what you did not try.
+        For each feature, tell us whether it worked. Leave "Not tested" for what you did not try.
 
   - type: dropdown
     id: open-file
@@ -151,6 +151,19 @@ body:
     id: cancellation
     attributes:
       label: Cancellation
+      options:
+        - Working
+        - Not working
+        - Not tested
+      default: 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: file-manager
+    attributes:
+      label: Folder opened in the file manager
+      description: The program shows a folder, for example with "Open in Explorer", and it opens in your Linux file manager. Since v0.2.0-beta.
       options:
         - Working
         - Not working

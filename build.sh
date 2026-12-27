@@ -12,7 +12,7 @@ for t in x86_64 i686; do
     mkdir -p "$out"
     $t-w64-mingw32-windres -I src src/relay.rc "build/relay-$t.o"
     $t-w64-mingw32-gcc -Os -Wall $werror -shared -nostdlib -s -Wl,--no-insert-timestamp -o "$out/comdlg32.dll" \
-        -fno-builtin -fno-tree-loop-distribute-patterns src/relay.c src/chooser.c src/filedialog.c src/itemdialog.c src/relay.def "build/relay-$t.o" -Wl,-e,$entry,$def -luser32 -lkernel32 -luuid
+        -fno-builtin -fno-tree-loop-distribute-patterns src/relay.c src/chooser.c src/filedialog.c src/itemdialog.c src/explorer.c src/relay.def "build/relay-$t.o" -Wl,-e,$entry,$def -luser32 -lkernel32 -luuid
     # Same marker as Wine's own "winebuild --builtin".
     winebuild --builtin "$out/comdlg32.dll"
     [ -d tests ] || continue

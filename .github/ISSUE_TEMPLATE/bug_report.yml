@@ -21,6 +21,7 @@ body:
         - Desktop environment:
         - Wayland or X11:
         - Native file chooser / XDG Portal backend:
+        - Default file manager, if the problem is about opening folders:
         - Wine or Proton version:
         - Launcher:
         - Application or game:

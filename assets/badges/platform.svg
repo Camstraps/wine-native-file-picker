@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="131" height="24" viewBox="0 0 131 24" role="img" aria-label="platform: Linux">
+  <title>platform: Linux</title>
+  <clipPath id="c"><rect width="131" height="24" rx="5"/></clipPath>
+  <g clip-path="url(#c)"><rect width="72" height="24" fill="#3c3836"/><rect x="72" width="59" height="24" fill="#d79921"/></g>
+  <text x="9" y="16.3" font-family="Verdana, 'DejaVu Sans', 'Noto Sans', sans-serif" font-size="12" font-weight="400" fill="#ebdbb2" textLength="53.6" lengthAdjust="spacingAndGlyphs">platform</text>
+  <text x="81" y="16.3" font-family="Verdana, 'DejaVu Sans', 'Noto Sans', sans-serif" font-size="12" font-weight="700" fill="#282828" textLength="40.9" lengthAdjust="spacingAndGlyphs">Linux</text>
+</svg>

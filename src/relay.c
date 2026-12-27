@@ -4,11 +4,12 @@
  * comdlg32 relay. Every export leads to Wine's own comdlg32, loaded from a private copy named
  * comdlgwo.dll (see bin/wine-native-picker). The file dialogs first try the desktop's:
  * GetOpenFileName and GetSaveFileName (filedialog.c), IFileOpenDialog and IFileSaveDialog
- * (itemdialog.c).
+ * (itemdialog.c). In Wine's explorer.exe, folders go to the desktop's file manager (explorer.c).
  */
 #define COBJMACROS
 #include "filedialog.h"
 #include "itemdialog.h"
+#include "explorer.h"
 #include <shobjidl.h>
 
 #define RELAY_VERSION 3
@@ -40,7 +41,7 @@ EXPORT_LIST
 #undef X
 #undef Y
 
-static HMODULE wine_dll;
+static HMODULE wine_dll, self;
 
 /* A program started without the launcher in the same prefix may get the relay too: it does
  * not inherit this variable, and must keep Wine's dialogs. */
@@ -50,9 +51,20 @@ static BOOL enabled(void)
     return GetEnvironmentVariableW(L"WINE_NATIVE_PICKER_ACTIVE", value, 2) == 1 && *value == '1';
 }
 
+/* In development: off unless asked for. */
+static BOOL folders_enabled(void)
+{
+    WCHAR value[2];
+    return enabled() && GetEnvironmentVariableW(L"WINE_NATIVE_PICKER_FOLDERS", value, 2) == 1 && *value == '1';
+}
+
+static BOOL postponed;          /* Wine's DLL waits for the first call */
+static void find_wine_dll(void);
+
 /* bit 0: linked to Wine's DLL, bit 1: portal dialogs allowed in this process */
 DWORD WINAPI WineNativePickerStatus(void)
 {
+    if (postponed) find_wine_dll();
     return (RELAY_VERSION << 8) | (enabled() ? 2 : 0) | (wine_dll != NULL);
 }
 
@@ -89,6 +101,7 @@ static BOOL file_dialog(void *ofn, BOOL ansi, BOOL save, void *original)
     DWORD error;
 
     set_error(0);
+    if (postponed) find_wine_dll();
     if (wine_dll && error_slot != TLS_OUT_OF_INDEXES && enabled() &&
         portal_file_dialog(ofn, ansi, save, wine_dll, (const char *)helper_path + sizeof(HELPER_TAG) - 1, &result, &error))
     {
@@ -151,19 +164,13 @@ HRESULT WINAPI relay_DllGetClassObject(REFCLSID clsid, REFIID iid, void **out)
 static HMODULE load_wine_dll(void)
 {
     const WCHAR *path = (const WCHAR *)orig_path + ARRAYSIZE(TAG) - 1;
-    return *path ? LoadLibraryW(path) : NULL;
+    HMODULE dll = *path ? LoadLibraryW(path) : NULL;
+    return dll == self ? NULL : dll;
 }
 
-BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void *reserved)
+static void find_wine_dll(void)
 {
-    if (reason == DLL_PROCESS_DETACH && !reserved && error_slot != TLS_OUT_OF_INDEXES) TlsFree(error_slot);
-    if (reason != DLL_PROCESS_ATTACH) return TRUE;
-    DisableThreadLibraryCalls(inst);
-    /* Resolved here, as the PE loader would for a static import: Wine's loader lock is
-     * recursive and Wine's comdlg32 needs the libraries imported here anyway. */
-    error_slot = TlsAlloc();
     wine_dll = load_wine_dll();
-    if (wine_dll == inst) wine_dll = NULL;
 #define X(name, ord, nargs, ret) \
     if (!wine_dll || !(target_##name = (void *)GetProcAddress(wine_dll, #name))) \
         target_##name = (void *)missing_##name;
@@ -171,5 +178,56 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void *reserved)
     EXPORT_LIST
 #undef Y
 #undef X
+    postponed = FALSE;
+}
+
+/* First call of each export while postponed: finds Wine's DLL, then goes on to it with the
+ * same arguments. Calls at the same time are harmless, they all find the same. */
+__attribute__((used)) static void find_wine_dll_now(void) { find_wine_dll(); }
+#ifdef __x86_64__
+# define X(name, ord, nargs, ret) \
+    void first_##name(void); \
+    __asm__(".text\nfirst_" #name ":\n\tpushq %rcx\n\tpushq %rdx\n\tpushq %r8\n\tpushq %r9\n\tsubq $40, %rsp\n\tcall find_wine_dll_now\n" \
+            "\taddq $40, %rsp\n\tpopq %r9\n\tpopq %r8\n\tpopq %rdx\n\tpopq %rcx\n\tjmp *target_" #name "(%rip)\n");
+#else
+# define X(name, ord, nargs, ret) \
+    void first_##name(void); \
+    __asm__(".text\n_first_" #name ":\n\tcall _find_wine_dll_now\n\tjmp *_target_" #name "\n");
+#endif
+#define Y X
+EXPORT_LIST
+#undef Y
+#undef X
+
+static void postpone_wine_dll(void)
+{
+#define X(name, ord, nargs, ret) target_##name = (void *)first_##name;
+#define Y X
+    EXPORT_LIST
+#undef Y
+#undef X
+    postponed = TRUE;
+}
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void *reserved)
+{
+    if (reason == DLL_PROCESS_DETACH && !reserved && error_slot != TLS_OUT_OF_INDEXES) TlsFree(error_slot);
+    if (reason != DLL_PROCESS_ATTACH) return TRUE;
+    DisableThreadLibraryCalls(inst);
+    self = inst;
+    if (is_wine_explorer())
+    {
+        /* reserved: only as explorer.exe starts, never once it runs and loads this DLL by itself */
+        if (reserved && folders_enabled() && portal_open_folder((const char *)helper_path + sizeof(HELPER_TAG) - 1)) ExitProcess(0);
+        /* Wine's comdlg32 brings libraries that want a desktop, and this may be the very
+         * process that is about to create it: with some Protons no window would ever show. */
+        error_slot = TlsAlloc();
+        postpone_wine_dll();
+        return TRUE;
+    }
+    /* Resolved here, as the PE loader would for a static import: Wine's loader lock is
+     * recursive and Wine's comdlg32 needs the libraries imported here anyway. */
+    error_slot = TlsAlloc();
+    find_wine_dll();
     return TRUE;
 }

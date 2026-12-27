@@ -10,8 +10,8 @@ v=${1:-}; [[ $v =~ ^[0-9A-Za-z][0-9A-Za-z.-]*$ ]] || stop "usage: package.sh VER
 n=wine-native-file-picker-$v
 relays=(build/relay/x86_64-windows/comdlg32.dll build/relay/i386-windows/comdlg32.dll)
 needed=(LICENSE NOTICE README.md build.sh install.sh uninstall.sh path-setup.py package.sh bin/wine-native-picker bin/portal-file-chooser
-    src/{relay,chooser,filedialog,itemdialog}.c src/{chooser,filedialog,itemdialog,exports}.h src/relay.def src/relay.rc src/classes.rgs src/classes.rgs.license
-    docs/ARCHITECTURE.md docs/LIMITATIONS.md private/{x86_64,i386}-windows/comdlgwo.dll private/layer/README "${relays[@]}")
+    src/{relay,chooser,filedialog,itemdialog,explorer}.c src/{chooser,filedialog,itemdialog,explorer,exports}.h src/relay.def src/relay.rc src/classes.rgs src/classes.rgs.license
+    docs/ARCHITECTURE.md docs/COMPATIBILITY.md docs/DEPENDENCIES.md docs/FILE-PICKER.md docs/LIMITATIONS.md docs/TROUBLESHOOTING.md private/{x86_64,i386}-windows/comdlgwo.dll private/layer/README "${relays[@]}")
 for f in "${needed[@]}"; do [ -s "$f" ] && [ ! -L "$f" ] || stop "$f is missing or empty$([[ $f != build/* ]] || echo ": run ./build.sh")"; done
 for f in "${relays[@]}"; do
     [ "$(head -c 2 "$f")" = MZ ] && grep -qa WINE-NATIVE-PICKER-HELPER "$f" || stop "$f is not the relay"

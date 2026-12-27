@@ -11,6 +11,10 @@ followed by a NUL. Exit status: 0 chosen, 10 cancelled by the user, 2 no usable
 portal (use another dialog), 3 interrupted. Python itself uses 1 for its errors.
 
 "stop --token T" closes the dialog of the instance started with the same token.
+
+"show --folder DIR" opens a folder in the user's default file manager instead, through
+org.freedesktop.portal.OpenURI. Only with WINE_NATIVE_PICKER_FOLDERS=1, which wine-native-picker sets.
+Exit status: 0 opened, 10 the user declined to pick an application, 2 or 3 not opened.
 """
 import os, sys
 
@@ -36,11 +40,12 @@ def hide_arguments():
 if __name__ == "__main__":
     hide_arguments()
 
-import argparse, secrets, select, signal, socket, struct, time
+import argparse, array, secrets, select, signal, socket, struct, time
 from urllib.parse import unquote_to_bytes
 
 PORTAL, PATH = "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"
 CHOOSER, REQUEST = "org.freedesktop.portal.FileChooser", "org.freedesktop.portal.Request"
+OPENER = "org.freedesktop.portal.OpenURI"
 BACKENDS = "org.freedesktop.impl.portal"
 CHOSEN, CANCELLED, UNAVAILABLE, INTERRUPTED = 0, 10, 2, 3
 TOO_FAST = 0.5  # seconds; no user closes a dialog that soon after it was asked for
@@ -146,7 +151,7 @@ class Reader:
 class Bus:
     """Just enough of a D-Bus client: calls, and signals from the portal."""
 
-    def __init__(self, interrupted):
+    def __init__(self, interrupted, descriptors=False):
         self.interrupted, self.serial, self.buffer, self.signals = interrupted, 0, b"", []
         address = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or f"unix:path=/run/user/{os.getuid()}/bus"
         error = "no usable D-Bus address"
@@ -163,6 +168,10 @@ class Bus:
                 self.sock.sendall(b"\0AUTH EXTERNAL " + str(os.getuid()).encode().hex().encode() + b"\r\n")
                 if not self.sock.recv(4096).startswith(b"OK "):
                     raise OSError("authentication refused")
+                if descriptors:
+                    self.sock.sendall(b"NEGOTIATE_UNIX_FD\r\n")
+                    if not self.sock.recv(4096).startswith(b"AGREE_UNIX_FD"):
+                        raise OSError("this bus does not pass file descriptors")
                 self.sock.sendall(b"BEGIN\r\n")
                 break
             except OSError as e:
@@ -171,7 +180,7 @@ class Bus:
             raise Unavailable(f"session bus: {error}")
         self.name = self.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello")[0]
 
-    def send(self, dest, path, interface, member, sig="", *args):
+    def send(self, dest, path, interface, member, sig="", *args, descriptor=None):
         body = Writer()
         for part, value in zip(split(sig), args):
             body.put(part, value)
@@ -179,11 +188,17 @@ class Bus:
         fields = [(1, ("o", path)), (2, ("s", interface)), (3, ("s", member)), (6, ("s", dest))]
         if sig:
             fields.append((8, ("g", sig)))
+        if descriptor is not None:
+            fields.append((9, ("u", 1)))
         head = Writer()
         head.data += struct.pack("<cBBBII", b"l", 1, 0, 1, len(body.data), self.serial)
         head.put("a(yv)", fields)
         head.pad(8)
-        self.sock.sendall(head.data + body.data)
+        data = bytes(head.data + body.data)
+        if descriptor is not None:  # goes along with the first byte
+            rights = [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [descriptor]))]
+            data = data[self.sock.sendmsg([data[:1]], rights):]
+        self.sock.sendall(data)
         return self.serial
 
     def message(self):
@@ -222,8 +237,8 @@ class Bus:
                     raise Unavailable("the session bus closed the connection")
                 self.buffer += data
 
-    def call(self, *args, timeout=10):
-        serial, deadline = self.send(*args), time.monotonic() + timeout
+    def call(self, *args, timeout=10, descriptor=None):
+        serial, deadline = self.send(*args, descriptor=descriptor), time.monotonic() + timeout
         while True:
             kind, fields, body = self.receive(deadline)
             if kind == 4:
@@ -358,6 +373,52 @@ def choose(a, interrupted):
     return CHOSEN, b"".join(p + b"\0" for p in [str(index).encode(), *paths])
 
 
+def show(folder, interrupted):
+    """Which file manager opens is up to the portal: the default application for folders.
+    Raises whenever nothing was opened, so that the caller can open the folder itself."""
+    if os.environ.get("WINE_NATIVE_PICKER_FOLDERS") != "1":
+        raise Unavailable("opening folders is off (WINE_NATIVE_PICKER_FOLDERS)")
+    # The portal gets the folder itself, not its name: nothing to encode, nothing to replace
+    # meanwhile, and never a file or a program.
+    descriptor = os.open(os.fsencode(folder or ""), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    bus = Bus(interrupted, descriptors=True)
+    token = "folder_" + secrets.token_hex(8)
+    handle = f"{PATH}/request/{bus.name[1:].replace('.', '_')}/{token}"
+    for rule in (f"type='signal',sender='{PORTAL}',interface='{REQUEST}',path_namespace='{PATH}/request'",
+                 f"type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='{PORTAL}'"):
+        bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s", rule)
+    # Starts the portal if need be, before anything is asked of it: a portal that wakes up too
+    # late would still open the folder, even once told to forget it, next to the caller's window.
+    bus.call(PORTAL, PATH, "org.freedesktop.DBus.Properties", "Get", "ss", OPENER, "version")
+    asked = False
+    try:
+        try:
+            given = bus.call(PORTAL, PATH, OPENER, "OpenFile", "sha{sv}", "", 0, {"handle_token": ("s", token)},
+                             descriptor=descriptor)[0]
+        except (TimeoutError, Interrupted):
+            asked = True  # must not open later, next to the caller's own window
+            raise
+        asked, handle = True, given
+        # No time limit: without a default application, the portal lets the user pick one,
+        # and it takes that dialog away if we leave.
+        while True:
+            fields, body = bus.signal()
+            if fields.get(3) == "NameOwnerChanged" and body[0] == PORTAL and body[1]:
+                raise Unavailable("the portal stopped")
+            if fields.get(3) == "Response" and fields.get(1) == handle:
+                asked = False
+                break
+    finally:
+        if asked:
+            try:
+                bus.send(PORTAL, handle, REQUEST, "Close")
+            except OSError:
+                pass
+    if body[0] > 1:
+        raise Unavailable("the portal could not open the folder")
+    return CANCELLED if body[0] else CHOSEN
+
+
 class Interruption:
     """Raises Interrupted when called, once something asked this process to stop: a signal,
     "stop" with its token, or the end of the application."""
@@ -414,12 +475,12 @@ def write(path, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=("open", "save", "directory", "stop"))
+    parser.add_argument("mode", choices=("open", "save", "directory", "show", "stop"))
     parser.add_argument("--multiple", action="store_true")
     parser.add_argument("--title", default="")
     parser.add_argument("--accept-label", default="", help="text of the button, \"&\" before its shortcut letter")
     parser.add_argument("--parent", default="", help="window identifier, as defined by the portal")
-    parser.add_argument("--folder", help="where to start")
+    parser.add_argument("--folder", help="where to start; with \"show\", the folder to open")
     parser.add_argument("--name", help="suggested file name (save)")
     parser.add_argument("--filter", action="append", default=[], metavar="LABEL|*.a;*.b")
     parser.add_argument("--filter-index", type=int, default=0, metavar="N", help="initial filter, from 1")
@@ -430,7 +491,8 @@ def main():
         sys.exit(stop(a.token))
 
     try:
-        status, result = choose(a, Interruption(a.token))
+        interruption = Interruption(a.token)
+        status, result = (show(a.folder, interruption), None) if a.mode == "show" else choose(a, interruption)
         if result is not None:
             if a.out:
                 write(a.out, result)

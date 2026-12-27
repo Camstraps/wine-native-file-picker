@@ -4,11 +4,19 @@
 """wine-native-picker COMMAND [ARGS...]   (Steam: wine-native-picker %command%)
 
 Runs COMMAND with a comdlg32 relay laid over Wine's own, in a private mount
-namespace that vanishes with it. The relay lives in memory: nothing is written
-to disk. If anything looks unfamiliar, COMMAND runs exactly as if wine-native-picker
+namespace that vanishes with it. The relay lives in memory. The only thing written
+is a repair: Wine's own file is put back in the prefix if one of ours was left there.
+If anything looks unfamiliar, COMMAND runs exactly as if wine-native-picker
 were not there. WINE_NATIVE_PICKER_DEBUG=1 tells why.
+
+An adapted explorer.exe is laid too, so that folders open in the desktop's file manager.
+The file dialogs never depend on it. WINE_NATIVE_PICKER_FOLDERS=0 leaves folders to Wine,
+WINE_NATIVE_PICKER_DISABLE=1 leaves everything to Wine.
+
+If the program's folder holds traces of a known anti-cheat, COMMAND runs untouched too.
+That is a precaution, not a guarantee: most protections cannot be recognized this way.
 """
-import fcntl, os, re, shutil, struct, subprocess, sys
+import fcntl, hashlib, os, re, shutil, struct, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 RELAY = os.path.join(HERE, "build/relay")
@@ -25,9 +33,20 @@ class Unsupported(Exception):
     pass
 
 
+class Protected(Exception):
+    pass
+
+
+def say(msg):
+    try:
+        print("wine-native-picker:", msg, file=sys.stderr)
+    except OSError:  # a full disk, a closed pipe: the program must start all the same
+        pass
+
+
 def log(msg):
     if os.environ.get("WINE_NATIVE_PICKER_DEBUG") == "1":
-        print("wine-native-picker:", msg, file=sys.stderr)
+        say(msg)
 
 
 def read(path):
@@ -99,10 +118,9 @@ def find_wine(cmd):
     raise Unsupported(f"{tools[0]}: no Wine inside")
 
 
-def check_settled(root, share, prefix, proton, wine):
+def check_settled(share, prefix, proton):
     """Wine and Proton copy their DLLs into a prefix when they create or update it. The
-    relay must never be what they copy, so it is used only when no such update is due.
-    Returns (data, overlay) bwrap options for Protons that keep copies instead of links."""
+    relay must never be what they copy, so it is used only when no such update is due."""
     if not os.path.isfile(os.path.join(prefix, "system.reg")):
         raise Unsupported("the prefix is not created yet")
     stamp = read(os.path.join(prefix, ".update-timestamp")).strip()
@@ -116,24 +134,6 @@ def check_settled(root, share, prefix, proton, wine):
             raise Unsupported("the prefix belongs to another Proton version")
         if "PROTON_DLL_COPY" in os.environ:
             raise Unsupported("PROTON_DLL_COPY is set")
-    data, over = ["--tmpfs", os.path.join(PRIVATE, "layer")], []
-    for arch, (_, sysdir) in ARCHES.items():
-        there = os.path.join(prefix, "drive_c/windows", sysdir, "comdlg32.dll")
-        if os.path.islink(there):
-            # links are recreated as links: no trace possible
-            if not proton or os.path.realpath(there) != os.path.join(root, arch, "comdlg32.dll"):
-                raise Unsupported(f"{there} leads elsewhere")
-        elif not os.path.isfile(there) or read(there) != wine[arch].data:
-            raise Unsupported(f"{there} is not this Wine's DLL")
-        elif proton:
-            # Proton may refresh its copies at any launch: have it read Wine's DLL, not the relay
-            template = os.path.join(share, "default_pfx/drive_c/windows", sysdir)
-            layer = os.path.join(PRIVATE, "layer", sysdir)
-            # a plain file, not a mount: overlays ignore mounts below their sources
-            data += ["--file", memfd(wine[arch].data), os.path.join(layer, "comdlg32.dll")]
-            over += ["--overlay-src", os.path.realpath(template), "--overlay-src", layer,
-                     "--ro-overlay", os.path.realpath(template)]
-    return data if over else [], over
 
 
 def check_unused(prefix):
@@ -153,6 +153,104 @@ def check_unused(prefix):
         os.close(fd)
     if kind != fcntl.F_UNLCK:
         raise Unsupported("the prefix is already in use")
+
+
+# --- anti-cheats -----------------------------------------------------------------
+# An anti-cheat may take the relay for tampering. Where one is recognized, nothing is laid
+# and there is no way to insist. Names only, in lower case, no file is opened. Mostly from
+# SteamDB's FileDetectionRuleSets. Not finding any proves nothing (VAC leaves no such trace).
+
+PROTECTED_FOLDERS = {
+    "battleye": "BattlEye", "gameguard": "nProtect GameGuard", "hshield": "HackShield", "xtrap": "X-Trap",
+    "anticheatexpert": "Anti-Cheat Expert", "aceantibotclient": "Anti-Cheat Expert", "punkbuster": "PunkBuster",
+    "fredaikisanticheat": "Fredaikis AntiCheat"}
+PROTECTED_FILES = {
+    "start_protected_game.exe": "Easy Anti-Cheat", "eac_server64.dll": "Easy Anti-Cheat",
+    "beservice.exe": "BattlEye", "beservice_x64.exe": "BattlEye", "beclient.dll": "BattlEye", "beclient_x64.dll": "BattlEye",
+    "gameguard.des": "nProtect GameGuard", "pnkbstra.exe": "PunkBuster", "pbsvc.exe": "PunkBuster", "pbsv.dll": "PunkBuster",
+    "randgrid.sys": "Ricochet", "equ8_conf.json": "EQU8", "eaanticheat.installer.exe": "EA AntiCheat",
+    "neacsafe64.sys": "NetEase", "neacsafe64_ex.sys": "NetEase", "nep2.dll": "NetEase", "tp3helper.exe": "Tencent",
+    "blackcall.aes": "BlackCipher", "blackcall64.aes": "BlackCipher", "blackcat64.sys": "BlackCipher",
+    "mhyprot2.sys": "miHoYo", "xtrapva.dll": "X-Trap", "anybrainsdk.dll": "Anybrain", "cerebro.dll": "Anybrain"}
+# Folders shared by many programs: only what lies directly in them is looked at
+SHARED = {"", "home", "users", "mnt", "media", "opt", "games", "drive_c", "program files", "program files (x86)",
+          "steamapps", "common", "desktop", "documents", "downloads"}
+INNER = {"binaries", "bin", "bin32", "bin64", "win32", "win64", "wingdk", "x64", "x86", "x86_64", "retail", "system"}
+
+
+def locate(name, prefix):
+    """The file a program's name leads to, written the Linux or the Windows way, or None."""
+    drive = re.match(r"([A-Za-z]):[\\/]*(.*)", name, re.S)
+    if not drive and (os.path.isfile(name) or name.startswith("/")):
+        return os.path.realpath(name) if os.path.isfile(name) else None
+    path = os.path.join(prefix, "dosdevices", drive[1].lower() + ":") if drive else os.getcwd()
+    for part in re.split(r"[\\/]+", drive[2] if drive else name):
+        if not os.path.lexists(os.path.join(path, part)):
+            try:
+                part = next(x for x in os.listdir(path) if x.lower() == part.lower())
+            except (OSError, StopIteration):
+                return None
+        path = os.path.join(path, part)
+    return os.path.realpath(path) if os.path.isfile(path) else None
+
+
+def program_folders(cmd, prefix):
+    """{folder that holds the program: how many levels of it to look at}"""
+    home, found = os.path.realpath(os.path.expanduser("~")), {}
+
+    def shared(path):
+        return os.path.basename(path).lower() in SHARED or path == home or os.path.ismount(path)
+
+    install = os.environ.get("STEAM_COMPAT_INSTALL_PATH", "")
+    if os.path.isabs(install) and os.path.isdir(install):
+        found[os.path.realpath(install)] = 1 if shared(os.path.realpath(install)) else 5
+    for arg in cmd[1:]:
+        program = locate(arg, prefix) if arg.lower().endswith((".exe", ".bat", ".cmd", ".msi")) else None
+        if not program or "/drive_c/windows/" in program.lower():
+            continue
+        game = re.match(r".*/steamapps/common/[^/]+(?=/)", program, re.S)
+        top = game[0] if game else os.path.dirname(program)
+        for _ in range(0 if game else 4):  # from Game/Binaries/Win64 to Game
+            up = os.path.dirname(top)
+            if shared(top) or shared(up) or not (os.path.basename(top).lower() in INNER
+                                                 or os.path.isdir(os.path.join(up, "Engine"))):
+                break
+            top = up
+        found[top] = max(found.get(top, 0), 1 if shared(top) else 5)
+    return found
+
+
+def check_protection(cmd, prefix):
+    tops = program_folders(cmd, prefix)
+    log(f"looking for an anti-cheat in: {', '.join(tops) or 'no folder found'}")
+    for top, levels in tops.items():
+        seen, end, folders = 0, time.monotonic() + 2, [top]
+        for level in range(1, levels + 1):  # the nearest first
+            below = []
+            for folder in folders:
+                try:
+                    entries = list(os.scandir(folder))
+                except OSError:
+                    continue
+                for e in entries:
+                    name = e.name.lower()
+                    try:
+                        names = PROTECTED_FOLDERS if e.is_dir() else PROTECTED_FILES
+                        if e.is_dir(follow_symlinks=False):
+                            below.append(e.path)
+                    except OSError:
+                        continue
+                    which = ("Easy Anti-Cheat" if name.startswith("easyanticheat") else
+                             "XIGNCODE3" if names is PROTECTED_FILES and name.endswith(".xem") else names.get(name))
+                    if which:
+                        raise Protected(f"traces of an anti-cheat: {which} ({e.path})")
+                seen += len(entries)
+                if seen > 100000 or time.monotonic() > end:
+                    if level <= 3:  # where they lie: not having looked is a doubt
+                        raise Protected(f"{top} is too large to look for an anti-cheat")
+                    log(f"{top}: only {level} levels were searched for an anti-cheat")
+                    break
+            folders = below
 
 
 # --- overlay -------------------------------------------------------------------
@@ -193,49 +291,305 @@ def write_after(data, tag, value, room):
     data[at:at + len(value)] = value
 
 
+def original_path(copy):
+    return ("\\\\?\\unix" + copy.replace("/", "\\")).encode("utf-16le")
+
+
 def mounts(root, wine):
-    options = []
+    """bwrap options that lay the relay over Wine's comdlg32.dll, and the relay for each architecture."""
+    options, relays = [], {}
     for arch, pe in wine.items():
         # Wine's DLL under another name, as a plain DLL: otherwise Wine would resolve it
         # back to comdlg32.dll, i.e. to the relay.
         copy = os.path.join(PRIVATE, arch, "comdlgwo.dll")
-        data = bytearray(pe.data)
-        data[0x40:0x40 + len(MARKER)] = bytes(len(MARKER))
+        data = unmarked(pe.data)
         data[pe.name_offset:pe.name_offset + 12] = b"comdlgwo.dll"
         options += ["--ro-bind-data", memfd(data), copy]
         if "\\" in copy:
             raise Unsupported(f"{copy}: Wine cannot name it")
-        data = bytearray(pe.relay)
-        write_after(data, TAG, ("\\\\?\\unix" + copy.replace("/", "\\")).encode("utf-16le"), 2 * ROOM)
+        relays[arch] = data = bytearray(pe.relay)
+        write_after(data, TAG, original_path(copy), 2 * ROOM)
         write_after(data, HELPER_TAG, os.fsencode(HELPER), ROOM)
         options += ["--ro-bind-data", memfd(data), os.path.join(root, arch, "comdlg32.dll")]
+    return options, relays
+
+
+# --- the prefix keeps Wine's own files ------------------------------------------
+# What is laid over Wine's files must never get into the prefix, not even when Proton or a
+# program (wineboot -u) updates the prefix meanwhile.
+
+PLACES = {"comdlg32.dll": {"x86_64-windows": ["system32"], "i386-windows": ["syswow64"]},
+          "explorer.exe": {"x86_64-windows": [".", "system32"], "i386-windows": ["syswow64"]}}
+
+
+def places(prefix, name):
+    """(architecture, path below drive_c/windows, full path) of each copy of name in the prefix."""
+    windows = os.path.realpath(os.path.join(prefix, "drive_c/windows"))
+    for arch, folders in PLACES[name].items():
+        for folder in folders:
+            place = os.path.normpath(os.path.join(folder, name))
+            yield arch, place, os.path.join(windows, place)
+
+
+def unmarked(data):
+    data = bytearray(data)
+    data[0x40:0x40 + len(MARKER)] = bytes(len(MARKER))
+    return data
+
+
+def cover(root, prefix, proton, name, own, laid):
+    """bwrap options that make the prefix's copies of name impossible to write or remove.
+    own, laid: Wine's file and what is laid over it, for each architecture."""
+    options = []
+    for arch, _, there in places(prefix, name):
+        if os.path.islink(there):  # a link cannot be covered, and is left alone by wineboot
+            if not proton or os.path.realpath(there) != os.path.join(root, arch, name):
+                raise Unsupported(f"{there} leads elsewhere")
+        elif not os.path.isfile(there) or read(there) != own[arch]:
+            raise Unsupported(f"{there} is not this Wine's")
+        else:
+            # Proton removes the copies it wants to refresh, and would stop on a covered one.
+            # Without Wine's mark, it takes the file for the user's and leaves it alone.
+            options += ["--ro-bind-data", memfd(unmarked(laid[arch]) if proton else own[arch]), os.path.realpath(there)]
     return options
+
+
+def template(share, proton, prefix, files):
+    """(first, second) bwrap options by which Proton, when it refreshes the prefix, finds
+    Wine's own files in its template. files: {name: {architecture: contents}}"""
+    layer = os.path.join(PRIVATE, "layer")
+    windows, hop, own = (os.path.join(layer, x) for x in ("windows", "hop", "own"))
+    depth = hop.count("/")
+    options = ["--tmpfs", layer, "--dir", own + "/d" * depth, "--symlink", "own" + "/d" * depth, hop]
+    known = b"os.path.normpath(os.path.join(os.path.dirname(src), contents))" in read(os.path.join(proton, "proton"))
+    for name, data in files.items():
+        for arch, place, _ in places(prefix, name):
+            entry, target = os.path.join(share, "default_pfx/drive_c/windows", place), ""
+            if known and os.path.islink(entry):
+                target = os.path.normpath(os.path.join(os.path.dirname(entry), os.readlink(entry)))
+            if os.path.isabs(target):
+                # Proton either copies what the link leads to, or makes a link to the tidied
+                # path. This one tidies up to the real path, but leads to Wine's own file:
+                # "hop" is a link, so ".." does not go back to where it stands.
+                options += ["--file", memfd(data[arch]), own + target,
+                            "--symlink", hop + "/.." * depth + target, os.path.join(windows, place)]
+            else:
+                options += ["--file", memfd(data[arch]), os.path.join(windows, place)]
+    real = os.path.realpath(os.path.join(share, "default_pfx/drive_c/windows"))
+    return options, ["--overlay-src", real, "--overlay-src", windows, "--ro-overlay", real]
+
+
+# The relay of 0.1.0-alpha and 0.1.1-alpha, without the paths the launcher fills in: SHA-256
+RELEASED = {"x86_64-windows": "5580e68ae67a3f71c200d12815fdf18430b2a85fa2a340a09fe858418e31a5ab",
+            "i386-windows": "842b93197e020b668e5858d5e5694627f0c952a87f168e23de904edc518456a0"}
+
+
+def is_relay(data, arch, relay):
+    """Is data, to the last byte, a relay as the launcher lays it: this one or a released one?"""
+    data, fields = bytearray(data), []
+    for tag, room in ((HELPER_TAG, ROOM), (TAG, 2 * ROOM)):
+        if data.count(tag) != 1:
+            return False
+        at = data.index(tag) + len(tag)
+        size = room - len(tag)
+        if at + size > len(data):
+            return False
+        fields.append(bytes(data[at:at + size]))
+        data[at:at + size] = bytes(size)
+    end = b"/bin/portal-file-chooser"
+    helper = fields[0].rstrip(b"\0")
+    if not helper.startswith(b"/") or not helper.endswith(end) or b"\0" in helper:
+        return False
+    copy = os.fsdecode(helper[:-len(end)]) + f"/private/{arch}/comdlgwo.dll"
+    return (fields[1].rstrip(b"\0") == original_path(copy).rstrip(b"\0")
+            and (data == relay or hashlib.sha256(data).hexdigest() == RELEASED[arch]))
+
+
+def repair(root, prefix, proton, name, wine):
+    """Puts Wine's own file back where one of ours was left in the prefix: by 0.1.1-alpha,
+    or by a program that removed a link before it updated the prefix. Wine does not run
+    such a file, but the prefix would no longer be recognized. Only a file that is ours to
+    the last byte is replaced: anything else, even one of ours that was changed, stays."""
+    def ours(arch, there):
+        if not os.path.isfile(there) or os.path.islink(there):
+            return False
+        data = read(there)
+        if name == "comdlg32.dll":
+            return is_relay(data, arch, wine[arch].relay)
+        return SECTION in data[:4096] and data == adapt(read(os.path.join(root, arch, name)), ARCHES[arch][0])
+
+    left = [(arch, there) for arch, _, there in places(prefix, name) if ours(arch, there)]
+    if not left:
+        return
+    top = os.path.realpath(prefix)
+    turn = os.open(top, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)  # one launcher at a time
+        check_unused(prefix)
+        links = proton and os.path.islink(os.path.join(prefix, "drive_c/windows/system32/user32.dll"))
+        for arch, there in left:
+            folder = os.path.dirname(there)
+            if os.path.commonpath([top, os.path.realpath(folder)]) != top or os.stat(folder).st_uid != os.getuid():
+                raise Unsupported(f"{there} is outside of the prefix")
+            source, new = os.path.join(root, arch, name), there + ".wnfp-new"
+            own = wine[arch].data if name == "comdlg32.dll" else read(source)
+            if os.path.lexists(new):  # from a repair that was cut short, or somebody else's
+                if os.readlink(new) != source if os.path.islink(new) else not os.path.isfile(new) or read(new) != own:
+                    raise Unsupported(f"{new} is in the way")
+                os.remove(new)
+            if links:
+                os.symlink(source, new)
+            else:
+                with open(new, "xb") as f:  # never through a link
+                    try:
+                        f.write(own)
+                        f.flush()
+                    except OSError:
+                        os.remove(new)
+                        raise
+            try:
+                if not ours(arch, there):
+                    raise Unsupported(f"{there} was changed meanwhile")
+                os.replace(new, there)
+            except BaseException:
+                os.remove(new)
+                raise
+            log(f"{there}: put Wine's own file back")
+    finally:
+        os.close(turn)
+
+
+# --- folders: explorer.exe -------------------------------------------------------
+
+SECTION = b".wnfp\0\0\0"
+
+
+def adapt(data, machine):
+    """Wine's explorer.exe with comdlg32.dll, that is the relay, added to its imports:
+    a new section holds the longer import table."""
+    d, get = bytearray(data), lambda fmt, at: struct.unpack_from("<" + fmt, d, at)
+    pe, = get("I", 0x3C)
+    if d[0x40:0x40 + len(MARKER)] != MARKER or d[pe:pe + 4] != b"PE\0\0" or get("H", pe + 4)[0] != machine:
+        raise Unsupported("explorer.exe is not a Wine builtin")
+    count, = get("H", pe + 6)
+    opt = pe + 24
+    wide = get("H", opt)[0] == 0x20B
+    imports = opt + (112 if wide else 96) + 8
+    table = opt + get("H", pe + 20)[0]
+    align, file_align = get("II", opt + 32)
+    image, headers = get("II", opt + 56)
+    sections = [get("IIII", table + 40 * i + 8) for i in range(count)]  # size, address, file size, file offset
+    end = table + 40 * count
+    if end + 40 > min([headers] + [raw for *_, raw in sections if raw]) or any(d[end:end + 40]):
+        raise Unsupported("explorer.exe has no room for a section")
+    at, _ = get("II", imports)
+    at = next((raw + at - va for size, va, rsize, raw in sections if va <= at < va + max(size, rsize)), None)
+    if at is None:
+        raise Unsupported("explorer.exe has no imports")
+    old = b""
+    while any(d[at:at + 20]):
+        old += d[at:at + 20]
+        at += 20
+    va = max([image] + [-(-(v + max(size, rsize)) // align) * align for size, v, rsize, _ in sections])
+    # descriptors and their end, two tables of one function each and their end, names
+    word = 8 if wide else 4
+    names, first = va + len(old) + 40, va + len(old) + 40 + 2 * word
+    dll = first + 2 * word
+    hint = dll + len(b"comdlg32.dll\0") + 1
+    entry = struct.pack("<Q" if wide else "<I", hint) + bytes(word)
+    body = old + struct.pack("<5I", names, 0, 0, dll, first) + bytes(20) + entry + entry
+    body += b"comdlg32.dll\0\0" + b"\0\0CommDlgExtendedError\0"
+    d += bytes(-len(d) % file_align)
+    struct.pack_into("<8s6I2HI", d, end, SECTION, len(body), va, -(-len(body) // file_align) * file_align,
+                     len(d), 0, 0, 0, 0, 0xC0000040)  # initialized data, read, write
+    d += body + bytes(-len(body) % file_align)
+    struct.pack_into("<H", d, pe + 6, count + 1)
+    struct.pack_into("<II", d, imports, va, len(old) + 40)
+    struct.pack_into("<I", d, opt + 56, va + -(-len(body) // align) * align)
+    return d
+
+
+def folders(root, prefix, proton):
+    """(bwrap options that lay the adapted explorer.exe, Wine's own for each architecture)"""
+    own = {arch: read(os.path.join(root, arch, "explorer.exe")) for arch in ARCHES}
+    adapted = {arch: adapt(own[arch], ARCHES[arch][0]) for arch in ARCHES}
+    options = cover(root, prefix, proton, "explorer.exe", own, adapted)
+    for arch in ARCHES:
+        options += ["--ro-bind-data", memfd(adapted[arch]), os.path.join(root, arch, "explorer.exe")]
+    return options, own
 
 
 def overlay(cmd):
     if os.environ.get("WINE_NATIVE_PICKER_DISABLE") == "1":
         raise Unsupported("disabled by WINE_NATIVE_PICKER_DISABLE")
     root, share, prefix, proton = find_wine(cmd)
+    check_protection(cmd, prefix)
     if not os.access(HELPER, os.X_OK):
         raise Unsupported(f"{HELPER} is missing")
     wine = check_wine(root)
-    data, over = check_settled(root, share, prefix, proton, wine)
+    check_settled(share, prefix, proton)
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        raise Unsupported("bubblewrap is not installed")
+    for name in PLACES:
+        try:
+            repair(root, prefix, proton, name, wine)
+        except Exception as e:
+            log(f"{name} of the prefix not repaired: {e}")
 
     def rewind():
         for fd in memfds:
             os.lseek(fd, 0, os.SEEK_SET)
             os.set_inheritable(fd, True)
-    bwrap = shutil.which("bwrap")
-    if not bwrap:
-        raise Unsupported("bubblewrap is not installed")
-    full = [bwrap, "--dev-bind", "/", "/", *data, *mounts(root, wine), "--setenv", "WINE_NATIVE_PICKER_ACTIVE", "1", "--"]
-    if over:  # a second step, because overlay sources must exist before the namespace does
-        full += [bwrap, "--dev-bind", "/", "/", *over, "--"]
-    rewind()
-    trial = subprocess.run([*full, "true"], capture_output=True, text=True,
-                           timeout=10, pass_fds=memfds)
-    if trial.returncode:
-        raise Unsupported(f"bwrap: {trial.stderr.strip()}")
+
+    own = {arch: pe.data for arch, pe in wine.items()}
+    relay, relays = mounts(root, wine)
+    covers = cover(root, prefix, proton, "comdlg32.dll", own, relays)
+
+    def attempt(with_folders, with_template):
+        first, files = [*covers, *relay], {"comdlg32.dll": own}
+        if with_folders:
+            more, files["explorer.exe"] = folders(root, prefix, proton)
+            first += more
+        second = []
+        if with_template:
+            more, second = template(share, proton, prefix, files)
+            first += more
+        full = [bwrap, "--dev-bind", "/", "/", *first, "--setenv", "WINE_NATIVE_PICKER_ACTIVE", "1"]
+        # What the relay goes by. Without our explorer.exe it must be 0: that file may not be Wine's own.
+        full += ["--setenv", "WINE_NATIVE_PICKER_FOLDERS", "1" if with_folders else "0", "--"]
+        if second:  # a second step, because overlay sources must exist before the namespace does
+            full += [bwrap, "--dev-bind", "/", "/", *second, "--"]
+        rewind()
+        # Proton runs in a container of Steam, made with bubblewrap too. Where a system does not
+        # allow one inside another, the program would not start at all.
+        inner = [bwrap, "--dev-bind", "/", "/", "true"] if proton else ["true"]
+        trial = subprocess.run([*full, *inner], capture_output=True, text=True, timeout=10, pass_fds=memfds)
+        if trial.returncode:
+            raise Unsupported(f"bwrap: {trial.stderr.strip()}")
+        return full
+
+    # From everything to the file dialogs alone, which never depend on the rest.
+    ways = [(False, bool(proton))]
+    if (os.environ.get("WINE_NATIVE_PICKER_FOLDERS") or "1") == "1":  # anything else turns them off
+        ways.insert(0, (True, bool(proton)))
+    else:
+        log("folders are off (WINE_NATIVE_PICKER_FOLDERS)")
+    if proton and not covers:  # old bubblewrap or kernel: links stay links unless a game's fix asks for copies
+        ways.append((False, False))
+    full = None
+    for way in ways:
+        known = len(memfds)
+        try:
+            full = attempt(*way)
+            break
+        except Exception as e:
+            if way == ways[-1]:
+                raise
+            log(f"folders left to Wine: {e}" if way[0] else f"Proton's template not covered: {e}")
+            for fd in memfds[known:]:
+                os.close(fd)
+            del memfds[known:]
     rewind()
     check_unused(prefix)
     return full
@@ -248,6 +602,9 @@ def main():
     try:
         full = overlay(cmd) + cmd
         log("relay active")
+    except Protected as e:  # said in any case, not only with WINE_NATIVE_PICKER_DEBUG=1
+        say(f"{e}. Nothing is replaced, the program starts as without this tool.")
+        full = cmd
     except Exception as e:  # any surprise means: run the command untouched
         log(f"relay not used: {e}")
         full = cmd
