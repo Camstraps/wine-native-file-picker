@@ -7,10 +7,10 @@
 **Native Linux file dialogs and file manager integration for Wine and Proton**
 
 <p>
-<img src="assets/badges/version.svg" alt="Version: v0.2.0-beta" height="24">
-<img src="assets/badges/status.svg" alt="Status: beta" height="24">
-<img src="assets/badges/platform.svg" alt="Platform: Linux" height="24">
-<a href="LICENSE"><img src="assets/badges/license.svg" alt="License: LGPL-2.1-or-later" height="24"></a>
+<img src="assets/badges/version.svg" alt="Version: v0.2.0-beta" height="28">
+<img src="assets/badges/status.svg" alt="Status: beta" height="28">
+<img src="assets/badges/platform.svg" alt="Platform: Linux" height="28">
+<a href="LICENSE"><img src="assets/badges/license.svg" alt="License: LGPL-2.1-or-later" height="28"></a>
 </p>
 
 <a href="https://github.com/Camstraps/wine-native-file-picker/releases"><img src="assets/badges/download.svg" alt="Download" width="230"></a>
@@ -354,7 +354,7 @@ Distributions other than Arch Linux, complete LXQt and COSMIC desktops, Lutris, 
 ## How it works
 
 <div align="center">
-<img src="assets/architecture.svg" alt="WNFP starts a Windows application with private mounts. comdlg32.dll, the WNFP relay, sends supported file dialogs through XDG Desktop Portal to the native file picker. explorer.exe, adapted to load the relay, sends folders to the default file manager. Anything else goes to Wine's file dialog or to Wine's Explorer." width="760">
+<img src="assets/architecture.svg" alt="WNFP starts a Windows application with private mounts. comdlg32.dll, the WNFP relay, sends supported file dialogs through XDG Desktop Portal to the native file picker. explorer.exe, adapted to load the relay, sends folders to the default file manager. Anything else goes to Wine's file dialog or to Wine's Explorer." width="460">
 </div>
 
 <br>

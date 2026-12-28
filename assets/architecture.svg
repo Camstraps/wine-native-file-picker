@@ -1,62 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 690" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" text-anchor="middle">
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="570" viewBox="0 0 460 570" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="middle">
   <title id="t">How Wine Native File Picker works</title>
   <desc id="d">WNFP starts a Windows application in Wine or Proton with private mounts made by Bubblewrap. In them, comdlg32.dll is the WNFP relay, and explorer.exe is Wine's own, adapted to load the relay. A supported file dialog goes through the FileChooser portal to the native file picker. A folder to show goes through the OpenURI portal to the default file manager. Anything else, or a portal that fails, goes to Wine's own file dialog or to Wine's Explorer.</desc>
   <defs>
-    <marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#d79921"/></marker>
-    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#928374"/></marker>
+    <marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#d79921"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#928374"/></marker>
   </defs>
 
   <!-- what WNFP starts -->
-  <rect x="150" y="6" width="620" height="352" rx="16" fill="#282828" stroke="#fabd2f" stroke-width="3.5"/>
-  <text x="460" y="42" font-size="24" fill="#fabd2f">WNFP</text>
-  <text x="460" y="67" font-size="16" font-weight="400" fill="#ebdbb2">temporary private mounts, made with Bubblewrap</text>
+  <rect x="2" y="2" width="456" height="292" rx="14" fill="#282828" stroke="#fabd2f" stroke-width="2.5"/>
+  <text x="230" y="32" font-size="20" fill="#fabd2f">WNFP</text>
+  <text x="230" y="54" font-size="14" font-weight="400" fill="#ebdbb2">temporary private mounts, made with Bubblewrap</text>
 
-  <g fill="none" stroke="#d79921" stroke-width="3">
-    <path d="M380 162V206Q380 222 364 222H327Q311 222 311 238V252" marker-end="url(#y)"/>
-    <path d="M540 162V206Q540 222 556 222H593Q609 222 609 238V252" marker-end="url(#y)"/>
-    <path d="M346 340V432" marker-end="url(#y)"/>
-    <path d="M574 340V432" marker-end="url(#y)"/>
-    <path d="M346 506V598" marker-end="url(#y)"/>
-    <path d="M574 506V598" marker-end="url(#y)"/>
+  <g fill="none" stroke="#d79921" stroke-width="2.5">
+    <path d="M172 134V194" marker-end="url(#y)"/>
+    <path d="M288 134V194" marker-end="url(#y)"/>
+    <path d="M172 280V348" marker-end="url(#y)"/>
+    <path d="M288 280V348" marker-end="url(#y)"/>
+    <path d="M172 404V500" marker-end="url(#y)"/>
+    <path d="M288 404V500" marker-end="url(#y)"/>
   </g>
-  <g fill="none" stroke="#928374" stroke-width="3" stroke-dasharray="8 6">
-    <path d="M240 340V384Q240 400 224 400H122Q106 400 106 416V598" marker-end="url(#g)"/>
-    <path d="M680 340V384Q680 400 696 400H798Q814 400 814 416V598" marker-end="url(#g)"/>
-  </g>
-
-  <rect x="300" y="88" width="320" height="72" rx="12" fill="#3c3836" stroke="#d79921" stroke-width="2.5"/>
-  <text x="460" y="118" fill="#ebdbb2">Windows application</text>
-  <text x="460" y="143" font-size="16" font-weight="400" fill="#d5c4a1">running in Wine or Proton</text>
-  <text x="300" y="206" font-size="16" fill="#ebdbb2">asks for a file</text>
-  <text x="624" y="206" font-size="16" fill="#ebdbb2">shows a folder</text>
-
-  <rect x="176" y="256" width="270" height="82" rx="12" fill="#3c3836" stroke="#fabd2f" stroke-width="2.5"/>
-  <text x="311" y="290" fill="#fabd2f">comdlg32.dll</text>
-  <text x="311" y="316" font-size="16" font-weight="400" fill="#ebdbb2">the WNFP relay</text>
-  <rect x="474" y="256" width="270" height="82" rx="12" fill="#3c3836" stroke="#fabd2f" stroke-width="2.5"/>
-  <text x="609" y="290" fill="#fabd2f">explorer.exe</text>
-  <text x="609" y="316" font-size="16" font-weight="400" fill="#ebdbb2">Wine's, adapted to load the relay</text>
-
-  <g font-size="16" fill="#ebdbb2">
-    <rect x="40" y="444" width="132" height="54" rx="12" fill="#282828" stroke="#928374" stroke-width="2"/>
-    <text x="106" y="466">not supported,</text><text x="106" y="487">or it failed</text>
-    <rect x="748" y="444" width="132" height="54" rx="12" fill="#282828" stroke="#928374" stroke-width="2"/>
-    <text x="814" y="466">not supported,</text><text x="814" y="487">or it failed</text>
+  <g fill="none" stroke="#928374" stroke-width="2.5" stroke-dasharray="7 5">
+    <path d="M56 280V500" marker-end="url(#g)"/>
+    <path d="M404 280V500" marker-end="url(#g)"/>
   </g>
 
-  <rect x="230" y="436" width="460" height="68" rx="12" fill="#3c3836" stroke="#d79921" stroke-width="2.5"/>
-  <text x="460" y="477" fill="#ebdbb2">XDG Desktop Portal</text>
-  <rect x="280" y="532" width="132" height="34" rx="17" fill="#282828" stroke="#d79921" stroke-width="2"/>
-  <text x="346" y="555" font-size="16" fill="#fabd2f">FileChooser</text>
-  <rect x="508" y="532" width="132" height="34" rx="17" fill="#282828" stroke="#d79921" stroke-width="2"/>
-  <text x="574" y="555" font-size="16" fill="#fabd2f">OpenURI</text>
+  <rect x="110" y="70" width="240" height="64" rx="10" fill="#3c3836" stroke="#d79921" stroke-width="2"/>
+  <text x="230" y="97" fill="#ebdbb2">Windows application</text>
+  <text x="230" y="119" font-size="14" font-weight="400" fill="#d5c4a1">running in Wine or Proton</text>
+  <text x="160" y="169" font-size="14" text-anchor="end" fill="#ebdbb2">asks for a file</text>
+  <text x="300" y="169" font-size="14" text-anchor="start" fill="#ebdbb2">shows a folder</text>
 
-  <rect x="8" y="602" width="196" height="80" rx="12" fill="#3c3836" stroke="#928374" stroke-width="2.5"/>
-  <text x="106" y="649" fill="#ebdbb2">Wine's file dialog</text>
-  <rect x="228" y="602" width="226" height="80" rx="12" fill="#d79921" stroke="#fabd2f" stroke-width="2.5"/>
-  <text x="341" y="649" fill="#282828">Native file picker</text>
-  <rect x="466" y="602" width="226" height="80" rx="12" fill="#d79921" stroke="#fabd2f" stroke-width="2.5"/>
-  <text x="579" y="649" fill="#282828">Default file manager</text>
-  <rect x="716" y="602" width="196" height="80" rx="12" fill="#3c3836" stroke="#928374" stroke-width="2.5"/>
-  <text x="814" y="649" fill="#ebdbb2">Wine's Explorer</text>
+  <rect x="16" y="196" width="208" height="84" rx="10" fill="#3c3836" stroke="#fabd2f" stroke-width="2"/>
+  <text x="120" y="234" fill="#fabd2f">comdlg32.dll</text>
+  <text x="120" y="256" font-size="14" font-weight="400" fill="#ebdbb2">the WNFP relay</text>
+  <rect x="236" y="196" width="208" height="84" rx="10" fill="#3c3836" stroke="#fabd2f" stroke-width="2"/>
+  <text x="340" y="224" fill="#fabd2f">explorer.exe</text>
+  <g font-size="14" font-weight="400" fill="#ebdbb2">
+    <text x="340" y="246">Wine's, adapted</text><text x="340" y="264">to load the relay</text>
+  </g>
+
+  <g font-size="14" font-weight="400" fill="#ebdbb2">
+    <rect x="2" y="350" width="108" height="54" rx="10" fill="#282828" stroke="#928374" stroke-width="1.75"/>
+    <text x="56" y="373">not supported,</text><text x="56" y="391">or it failed</text>
+    <rect x="350" y="350" width="108" height="54" rx="10" fill="#282828" stroke="#928374" stroke-width="1.75"/>
+    <text x="404" y="373">not supported,</text><text x="404" y="391">or it failed</text>
+  </g>
+
+  <rect x="120" y="350" width="220" height="54" rx="10" fill="#3c3836" stroke="#d79921" stroke-width="2"/>
+  <text x="230" y="382.5" fill="#ebdbb2">XDG Desktop Portal</text>
+  <g font-size="14" fill="#fabd2f">
+    <rect x="120" y="433" width="104" height="30" rx="15" fill="#282828" stroke="#d79921" stroke-width="1.75"/>
+    <text x="172" y="453">FileChooser</text>
+    <rect x="236" y="433" width="104" height="30" rx="15" fill="#282828" stroke="#d79921" stroke-width="1.75"/>
+    <text x="288" y="453">OpenURI</text>
+  </g>
+
+  <g fill="#ebdbb2">
+    <rect x="2" y="502" width="108" height="66" rx="10" fill="#3c3836" stroke="#928374" stroke-width="2"/>
+    <text x="56" y="531">Wine's file</text><text x="56" y="551">dialog</text>
+    <rect x="350" y="502" width="108" height="66" rx="10" fill="#3c3836" stroke="#928374" stroke-width="2"/>
+    <text x="404" y="531">Wine's</text><text x="404" y="551">Explorer</text>
+  </g>
+  <g fill="#282828">
+    <rect x="118" y="502" width="108" height="66" rx="10" fill="#d79921" stroke="#fabd2f" stroke-width="2"/>
+    <text x="172" y="531">Native file</text><text x="172" y="551">picker</text>
+    <rect x="234" y="502" width="108" height="66" rx="10" fill="#d79921" stroke="#fabd2f" stroke-width="2"/>
+    <text x="288" y="531">Default file</text><text x="288" y="551">manager</text>
+  </g>
 </svg>
